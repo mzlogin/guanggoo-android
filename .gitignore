@@ -59,3 +59,6 @@ bugly/
 # keystore
 /config/*.jks
 /config/signing.properties
+
+# WorkBuddy local memory (working logs, not shared)
+.workbuddy/memory/
