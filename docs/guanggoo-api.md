@@ -219,68 +219,60 @@ URL: <https://www.guozaoke.com/u/mzlogin/favorites>
 
 ## 收藏
 
-### 收藏主题
+> 契约更新于 2026-12-08：收藏/取消收藏响应已改为 **JSON**。
+> 关键坑：响应 `Content-Type` 是 `application/json`，Jsoup 的 `execute()` 默认会抛 `UnsupportedMimeTypeException`，必须 `ignoreContentType(true)` 才能拿到响应——这是旧代码一直提示「失败」的真正原因。
+> 实测 GET / POST、xsrf 放 query / form body / `X-XSRFToken` 头均能成功，只要 xsrf 值与 cookie 中一致；失败仅因 xsrf 缺失或与 cookie 不一致（403）。
+
+主题页上的按钮结构：
+
+```html
+<a href="/favorite?topic_id=135230" class="J_topicFavorite" data-type="favorite">加入收藏</a>
+```
+
+`data-type` 为 `favorite` 表示当前未收藏；为 `unfavorite` 表示当前已收藏。
+前端点击时把 href 中的路径段替换为 `data-type` 对应的值，然后发起 POST。
+
+### 收藏主题 / 取消收藏
 
 **Request**
 
 ```
-GET https://www.guozaoke.com/favorite?topic_id=25869 HTTP/1.1
-Accept: application/json, text/javascript, */*; q=0.01
-X-Requested-With: XMLHttpRequest
-Referer: https://www.guozaoke.com/t/25869
-Accept-Language: zh-Hans-CN,zh-Hans;q=0.5
-Accept-Encoding: gzip, deflate
-User-Agent: Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; LCTE; rv:11.0) like Gecko
+POST /favorite?topic_id=135230 HTTP/1.1      # 收藏
+POST /unfavorite?topic_id=135230 HTTP/1.1   # 取消收藏
 Host: www.guozaoke.com
-Connection: Keep-Alive
-Cookie: Hm_lvt_fc1abeddfec5c3ea88cf6cdae32cdde7=1506732697; Hm_lpvt_fc1abeddfec5c3ea88cf6cdae32cdde7=1506732725; _ga=GA1.2.427913396.1506732727; _gid=GA1.2.1767756529.1506732727; _gat=1; _xsrf=7deabf7bde3b45149513f4bb58e77c63; verification="NDhhMDQ2OWQ4YTkzZDk2YzBiNjg0NjA5NzQzYjY0YWFiNDRiYzQ2YTQxYmZkZDE5Y2MxZTdmMWIxMTJkNWY2MQ==|1506732718|f218f25cb28c6332fc89c0c881566733d75da0ec"; session_id="YmQ4ZmRhYzEwZjI0OTA5ZjZhMGI2ZTI0NzIxYWU4MGI5MjNmNDJiMWUwM2VkM2E0OWM2OTk0YjJkMmNlZTE5Yg==|1506732718|1be79cbef19d9f452faa5914288b97b47319562b"; user="MTE1NTQ=|1506732718|a881d8d2377805df8bd0e7917f7442de47416f02"
+Accept: application/json, text/javascript, */*; q=0.01
+Content-Type: application/x-www-form-urlencoded
+Cookie: ...; _xsrf=<cookie 中的原值>; ...
+Referer: https://www.guozaoke.com/t/135230
 
-
+_xsrf=<与 cookie 中 _xsrf 相同的值>       # form body
 ```
+
+要点：
+
+- xsrf 值必须与 cookie 中的 `_xsrf` 一致，缺失或不一致返回 403。
+- 传递位置不限：query 参数、form body、`X-XSRFToken` 请求头均可（实测三种都成功）。
+- 前端用的是 `X-XSRFToken` 头；本项目沿用 `VoteCommentTask` 的 form body 方式，保持一致。
 
 **Response**
 
 ```
 HTTP/1.1 200 OK
-Date: Sat, 30 Sep 2017 00:52:15 GMT
-Content-Type: text/html; charset=UTF-8
-Content-Length: 45
-Connection: keep-alive
-Etag: "f071a3a1e35db1fc03c43ec254ea523dc9017b4c"
-Server: TornadoServer/3.2
+Content-Type: application/json; charset=UTF-8
 
-{"message": "favorite_success", "success": 1}
+{"success": 1, "message": "cancel_favorite_success", "favorited": false, "count": 0}
 ```
 
-### 取消收藏
+字段说明：
 
-**Request**
+| 字段 | 说明 |
+|------|------|
+| success | 1 表示成功，0 表示业务失败 |
+| message | 成功或失败码，如 `favorite_success`、`cancel_favorite_success`、`user_not_login`、`already_favorited`、`not_been_favorited`、`can_not_favorite_your_topic`、`topic_not_exist` |
+| favorited | 操作后的收藏状态 |
+| count | 操作后的收藏人数 |
 
-```
-GET /unfavorite?topic_id=25884 HTTP/1.1
-Host: www.guozaoke.com
-Connection: keep-alive
-Accept: application/json, text/javascript, */*; q=0.01
-X-Requested-With: XMLHttpRequest
-User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36
-Referer: https://www.guozaoke.com/t/25884
-Accept-Encoding: gzip, deflate
-Accept-Language: zh-CN,zh;q=0.8,en;q=0.6
-Cookie: verification="MWZkMTQ4YWMyZWI5OTViZDEyNzM0NTQ2MWI5MzY5MDJmOTQ2NTVmMmI5MzlhZWQzMTc4YmY3ZjFjOWYwNmUwNQ==|1505449242|cd6806b985b1659d0e1e813e5edb92aa2f05de4b"; session_id="ZTExYWY4NDAzZTA1NDg0NWViYzhhMTM2ZDUyNDQ2MjI0OGQwYWM1MjU5NWRlZDBjMGQwMjdjNjdkZWQ3NWMxYw==|1505449242|898c284efed1c85cb6a80211ff7b88d963456e8a"; user="MTE1NTQ=|1505449242|8338edc07e6b8ef60f11a6cf627b8e7ed96b26a5"; _xsrf=8958ec90a24b43328d83341349212956; _gat=1; _ga=GA1.2.606805923.1500596270; _gid=GA1.2.2032501243.1506493190; Hm_lvt_fc1abeddfec5c3ea88cf6cdae32cdde7=1506730927,1506732617,1506732674,1506734767; Hm_lpvt_fc1abeddfec5c3ea88cf6cdae32cdde7=1506734780
-```
-
-**Response**
-
-```
-HTTP/1.1 500 Internal Server Error
-Date: Sat, 30 Sep 2017 01:26:38 GMT
-Content-Type: text/html; charset=UTF-8
-Content-Length: 93
-Connection: keep-alive
-Server: TornadoServer/3.2
-
-<html><title>500: Internal Server Error</title><body>500: Internal Server Error</body></html>
-```
+CSRF 校验失败时返回 `403: Forbidden`（HTML），未登录时返回 `{"success": 0, "message": "user_not_login"}`（HTTP 200）。
 
 ## 发表新主题
 
