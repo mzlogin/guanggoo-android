@@ -122,6 +122,16 @@ URL: <https://www.guozaoke.com/u/mzlogin>
                 <div class="number">过早客第11554号成员</div>
                 <div class="since">入住于2016-11-11</div>
             </div>
+            <!-- 2026-12-08 起改为下面的结构，.number/.since 这两个 class 已删除：
+            <div class="user-number">
+              <span>第11554号成员</span>
+              <span>· <time datetime="2016-11-11">2016-11-11</time>加入</span>
+            </div>
+            新增个人签名节点（可空，部分用户没有）：
+            <p class="gzk-card-signature" title="微信公众号：闷骚的程序员">微信公众号：闷骚的程序员</p>
+            关注按钮也从 span.label-success 改为
+            <span class="label gzk-profile-follow gzk-profile-action"><a href="/f/user/xxx">+关注</a></span>，
+            因为 label-success 现在被「在线」状态占用。 -->
         </div>
         <div class="ui-content">
             <dl>
@@ -604,6 +614,20 @@ URL: https://www.guozaoke.com/setting/blockedUser
     </div>
 </div>
 ```
+
+> 2026-12-08 实测补充：已屏蔽时按钮文本变为「此帐号已屏蔽, 解除」，链接是 `/u/{id}/unblock`：
+>
+> ```html
+> <div class="self-introduction container-box mt10">
+>     <div class="ui-content">
+>         <strong>此帐号已屏蔽, <a href="/u/30804/unblock">解除</a></strong>
+>     </div>
+> </div>
+> ```
+>
+> 管理员视角会同时出现「禁用此帐号」（`/u/{id}/disable`）和「删除用户」两个额外的
+> `self-introduction` 块，判定屏蔽状态时必须跳过它们。App 只实现普通用户的屏蔽/解除，
+> 不实现禁用/删除。
 
 ### 屏蔽用户
 

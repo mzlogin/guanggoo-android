@@ -38,6 +38,22 @@
 - 修复要点：用 `data-notice-kind` 判类型（保留标题文本 fallback）；正文缺失置空串；标题链接用正则 `.*/t/\\d+.*` 识别（**不能用 `a[href^=/t/]`**，因为 fixLink 已把 href 改成绝对 URL）；adapter 对 user/topic/content 全做 null 防御。
 - **产品决定**：主题类（0/1/3）标题显示帖子标题、点击跳帖子；系统提醒（90）不设置跳转链接（对应后台管理功能，不在 App 内打开）。收藏类（3）无正文，adapter 隐藏 content 控件避免空白。
 
+### 用户详情（2026-12-08 登录态实测）
+
+- `GET /u/{username}`，容器 `div.user-page .profile .ui-header` 仍在。
+- **编号与加入时间的 class 被删了**：旧结构 `<div class="number">过早客第11554号成员</div><div class="since">入住于2016-11-11</div>`；新结构 `<div class="user-number"><span>第11554号成员</span><span>·<time datetime="2016-11-11">2016-11-11</time>加入</span></div>`。旧 `.number`/`.since` 选择器取到空串，`UserProfile.isValid()` 判失败 → "获取用户资料出错"。修复：user-number 下有 span 时取第一个 span 为 number、time 标签文本（或 datetime 属性）为 since；否则回退旧 .number/.since。
+- 头像 `img.avatar`、用户名 `div.username` 仍可用；用户名新增 `div.gzk-legacy-id` + `a.gzk-display-name` 拆分。
+- **个人签名**：新版在 header 内 `<p class="gzk-card-signature" title="签名文本">签名文本</p>`。部分用户没有该节点（签名可空）；文本为空时回退 `title` 属性。App 在 `UserProfile.signature` 承接，`UserProfileFragment` 中为空则隐藏签名行。旧的 2017 页面无此节点。
+- **展示注意**：`since` 解析出来后必须在 `UserProfileFragment.setViewData()` 里绑定视图，否则「解析成功但 UI 不显示」（本次就是只解析未展示的问题）。新结构 since 是纯日期，展示时加「加入于 」前缀；旧结构文本自带「入住于」则不重复加。
+- **关注按钮换了 class**：新结构 `<span class="label gzk-profile-follow gzk-profile-action"><a href="/f/user/xxx">+关注</a></span>`，已关注为「取消关注」。旧的 `span.label-success` 现在被「在线」状态占用，不能再用它判关注（会把在线误判）。修复：优先 `span.gzk-profile-follow`。
+- **屏蔽控件（2026-12-08 登录态实测，管理员 mzlogin 视角）**：
+  - 未屏蔽：`<strong><a href="/u/{数字id}/block">屏蔽此帐号</a></strong>`。
+  - 已屏蔽：`<strong>此帐号已屏蔽, <a href="/u/{数字id}/unblock">解除</a></strong>`——注意链接文本是「解除」不是「取消屏蔽」，且整句含「已屏蔽」。
+  - 管理员视角会**同时**出现三个 `.self-introduction` 块：禁用此帐号（`/u/{id}/disable`）、删除用户（JS `deleteUser()`）、以及上面的屏蔽控件。普通用户视角只有屏蔽控件一个块。App 只实现普通用户的屏蔽/解除（`/block`、`/unblock`），**不做**禁用/删除。
+  - 判定必须用**正面识别**：含「已屏蔽」或 `a[href$=/unblock]` → 已屏蔽；a 文本「屏蔽此帐号」或 `a[href$=/block]` → 未屏蔽；管理员的禁用/删除块跳过。**不要**用「找不到屏蔽此帐号就默认已屏蔽」的反向推断——管理员看自己时没有屏蔽控件，会被误判为已屏蔽。
+  - `BlockUserTask` 用 `profile.getNumber()` 去掉非数字得到 id（如「第11554号成员」→ 11554）拼 `/u/{id}/block|unblock`，GET 后重新拉资料按 `isBlocked()` 校验成败。
+- 排查要点：用户详情报"获取用户资料出错/数据为空"时，先逐字段对照 `isValid()` 依赖的 avatar/url/username/since/number，找出被改名的 class。
+
 ### 历史 API 文档
 
 `docs/guanggoo-api.md` 的收藏章节已在 2026-12-08 更新为当前真实契约；其余章节仍为 2017–2019 年抓包样例，仅作历史参考，不能当作当前契约。

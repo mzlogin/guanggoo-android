@@ -41,6 +41,8 @@ public class UserProfileFragment extends BaseFragment<UserProfileContract.Presen
     @BindView(R.id.avatar) ImageView mAvatarImageView;
     @BindView(R.id.username) TextView mUsernameTextView;
     @BindView(R.id.number) TextView mNumberTextView;
+    @BindView(R.id.since) TextView mSinceTextView;
+    @BindView(R.id.signature) TextView mSignatureTextView;
     @BindView(R.id.logout) TextView mLogoutTextView;
     @BindView(R.id.follow) TextView mFollowTextView;
     @BindView(R.id.block) TextView mBlockTextView;
@@ -129,6 +131,26 @@ public class UserProfileFragment extends BaseFragment<UserProfileContract.Presen
         mUsernameTextView.setText(userProfile.getUsername());
         GlideUtil.loadImage(mAvatarImageView, userProfile.getAvatar());
         mNumberTextView.setText(userProfile.getNumber());
+
+        String since = userProfile.getSince();
+        if (TextUtils.isEmpty(since)) {
+            mSinceTextView.setVisibility(View.GONE);
+        } else {
+            mSinceTextView.setVisibility(View.VISIBLE);
+            // 旧结构 since 文本本身含「入住于」，新结构只是日期，统一加前缀避免语义重复
+            mSinceTextView.setText(since.startsWith("入住于") || since.startsWith("加入于")
+                    ? since
+                    : getString(R.string.joined_at, since));
+        }
+
+        String signature = userProfile.getSignature();
+        if (TextUtils.isEmpty(signature)) {
+            mSignatureTextView.setVisibility(View.GONE);
+        } else {
+            mSignatureTextView.setVisibility(View.VISIBLE);
+            mSignatureTextView.setText(signature);
+        }
+
         mFollowTextView.setText(
                 getString(userProfile.isFollowed() ? R.string.unfollow : R.string.follow));
         mBlockTextView.setText(

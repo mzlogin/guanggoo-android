@@ -1,7 +1,5 @@
 package org.mazhuang.guanggoo.data.entity;
 
-import android.text.TextUtils;
-
 import lombok.Data;
 
 /**
@@ -37,6 +35,11 @@ public class UserProfile {
     private String since;
 
     /**
+     * 个人签名（新版用户页的 p.gzk-card-signature；可为空）
+     */
+    private String signature;
+
+    /**
      * 是否已经关注
      */
     private boolean followed;
@@ -47,10 +50,11 @@ public class UserProfile {
     private boolean blocked;
 
     public boolean isValid() {
-        return !TextUtils.isEmpty(avatar) &&
-                !TextUtils.isEmpty(url) &&
-                !TextUtils.isEmpty(username) &&
-                !TextUtils.isEmpty(since) &&
-                !TextUtils.isEmpty(number);
+        return isNotEmpty(avatar) && isNotEmpty(url) && isNotEmpty(username)
+                && isNotEmpty(since) && isNotEmpty(number);
+    }
+
+    private static boolean isNotEmpty(String s) {
+        return s != null && s.length() > 0;
     }
 }

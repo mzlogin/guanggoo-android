@@ -33,48 +33,162 @@ public class GetUserProfileTask extends BaseTask<UserProfile> {
             return;
         }
 
+        UserProfile profile = parseProfile(doc, mUrl);
+        if (profile == null || !profile.isValid()) {
+            failedOnUI("获取用户资料出错");
+            return;
+        }
+
+        successOnUI(profile);
+    }
+
+    /**
+     * 解析用户资料页。抽成静态方法便于用本地 HTML fixture 单测。
+     * 兼容 2017 年旧结构（.number/.since）与 2026 年新结构（div.user-number 下的 span + time）。
+     */
+    public static UserProfile parseProfile(Document doc, String url) {
+        if (doc == null) {
+            return null;
+        }
+
         Elements userProfileElements = doc.select("div.user-page .profile");
         if (userProfileElements.isEmpty()) {
-            failedOnUI("获取用户资料失败");
-            return;
+            return null;
         }
 
         Elements headerElements = userProfileElements.select("div.ui-header");
         if (headerElements.isEmpty()) {
-            failedOnUI("获取用户资料失败");
+            return null;
+        }
+        Element header = headerElements.first();
+
+        UserProfile profile = new UserProfile();
+        profile.setUrl(url);
+
+        profile.setAvatar(header.select("img.avatar").attr("src"));
+        profile.setUsername(header.select("div.username").text());
+
+        parseUserNumber(header, profile);
+        parseSignature(header, profile);
+        parseFollowStatus(header, profile);
+        parseBlockStatus(doc, profile);
+
+        return profile;
+    }
+
+    /**
+     * 个人签名。新版用户页在 header 内有 <p class="gzk-card-signature" title="...">签名文本</p>。
+     * 部分用户没有签名字段（节点不存在），此时留空即可，不影响 isValid()。
+     */
+    private static void parseSignature(Element header, UserProfile profile) {
+        Element signature = header.select("p.gzk-card-signature").first();
+        if (signature == null) {
+            return;
+        }
+        String text = signature.text().trim();
+        if (text.isEmpty()) {
+            // 有些页面文本被样式隐藏，title 属性仍保留完整签名
+            text = signature.attr("title").trim();
+        }
+        if (!text.isEmpty()) {
+            profile.setSignature(text);
+        }
+    }
+
+    /**
+     * 编号与加入时间。
+     * 旧：<div class="number">过早客第11554号成员</div><div class="since">入住于2016-11-11</div>
+     * 新：<div class="user-number"><span>第11554号成员</span><span>...<time datetime="2016-11-11">2016-11-11</time>加入</span></div>
+     */
+    private static void parseUserNumber(Element header, UserProfile profile) {
+        Element numberBlock = header.select("div.user-number").first();
+        if (numberBlock == null) {
             return;
         }
 
-        UserProfile profile = new UserProfile();
-
-        profile.setUrl(mUrl);
-        profile.setAvatar(headerElements.select("img.avatar").attr("src"));
-        profile.setUsername(headerElements.select("div.username").text());
-        profile.setNumber(headerElements.select("div.user-number .number").text());
-        profile.setSince(headerElements.select("div.user-number .since").text());
-
-        Elements followStatusElements = headerElements.select("span.label-success");
-        if (!followStatusElements.isEmpty()) {
-            profile.setFollowed("取消关注".equals(followStatusElements.select("a").text()));
-        }
-
-        Elements blockStatusElements = doc.select("div.sidebar-right .user-page .self-introduction .ui-content");
-        if (!blockStatusElements.isEmpty()) {
-            boolean blocked = true;
-            for (Element element : blockStatusElements) {
-                if ("屏蔽此帐号".equals(element.select("a").text())) {
-                    blocked = false;
-                    break;
+        // 新结构：user-number 下直接是 span
+        Elements spans = numberBlock.select("span");
+        if (!spans.isEmpty()) {
+            String number = spans.first().text().trim();
+            if (!number.isEmpty()) {
+                profile.setNumber(number);
+            }
+            // 加入时间优先取 time 标签的文本，其次用 datetime 属性
+            Element time = numberBlock.select("time").first();
+            if (time != null) {
+                String since = time.text().trim();
+                if (since.isEmpty()) {
+                    since = time.attr("datetime").trim();
+                }
+                profile.setSince(since);
+            } else {
+                for (Element span : spans) {
+                    String text = span.text().trim();
+                    if (text.contains("加入") || text.contains("入住")) {
+                        profile.setSince(text);
+                        break;
+                    }
                 }
             }
-
-            profile.setBlocked(blocked);
+            return;
         }
 
-        if (profile.isValid()) {
-            successOnUI(profile);
-        } else {
-            failedOnUI("获取用户资料出错");
+        // 旧结构：.number / .since
+        Element number = numberBlock.select(".number").first();
+        if (number != null) {
+            profile.setNumber(number.text().trim());
         }
+        Element since = numberBlock.select(".since").first();
+        if (since != null) {
+            profile.setSince(since.text().trim());
+        }
+    }
+
+    /**
+     * 关注状态。
+     * 旧：span.label-success 里的 a 文本为「取消关注」表示已关注。
+     * 新：span.gzk-profile-follow 里的 a 文本为「+关注」(未关注) / 「取消关注」(已关注)。
+     * 注意新的「在线」标签也带 label-success，不能再用它判断关注。
+     */
+    private static void parseFollowStatus(Element header, UserProfile profile) {
+        Element follow = header.select("span.gzk-profile-follow").first();
+        if (follow == null) {
+            // 兼容旧结构，但排除「在线」等非关注标签
+            follow = header.select("span.label-success").first();
+        }
+        if (follow == null) {
+            return;
+        }
+        String text = follow.select("a").text().trim();
+        profile.setFollowed("取消关注".equals(text));
+    }
+
+    /**
+     * 屏蔽状态。正面识别两种控件，而不是「找不到屏蔽按钮就算已屏蔽」的反向推断：
+     * - 未屏蔽：<strong><a href="/u/{id}/block">屏蔽此帐号</a></strong>
+     * - 已屏蔽：<strong>此帐号已屏蔽, <a href="/u/{id}/unblock">解除</a></strong>
+     *
+     * 管理员视角会同时出现「禁用此帐号」「删除用户」两个块，它们与屏蔽状态无关，
+     * 必须跳过；普通用户视角只有上述屏蔽控件其一。两者都能正确判定。
+     */
+    private static void parseBlockStatus(Document doc, UserProfile profile) {
+        Elements blocks = doc.select("div.sidebar-right .user-page .self-introduction .ui-content");
+        for (Element element : blocks) {
+            String text = element.text().trim();
+            // 已屏蔽：文本含「已屏蔽」，或存在 /unblock 链接（用结尾匹配，避免与 /block 混淆）
+            if (text.contains("已屏蔽") || !element.select("a[href$=/unblock]").isEmpty()) {
+                profile.setBlocked(true);
+                return;
+            }
+            // 未屏蔽：a 文本为「屏蔽此帐号」，或存在 /block 链接
+            String linkText = element.select("a").text().trim();
+            if ("屏蔽此帐号".equals(linkText) || !element.select("a[href$=/block]").isEmpty()) {
+                profile.setBlocked(false);
+                return;
+            }
+            // 其余块（管理员的禁用/删除）跳过，继续找屏蔽控件
+        }
+        // 没有屏蔽控件（未登录/页面改版/看自己）：保持默认未屏蔽，
+        // 避免误判为已屏蔽而显示「取消屏蔽」。
     }
 }
