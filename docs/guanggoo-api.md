@@ -456,11 +456,26 @@ Web 上会自动跳转到个人信息页，已经关注的情况：
 
 ### 消息提醒列表
 
-消息提醒分两种类型:
+> 契约更新于 2026-12-08：每个 `<div class="notification-item">` 带有 `data-notice-kind` 属性，**类型判定以它为准**（标题文本判断仅作旧页面兼容）。当前共四种：
+>
+> | kind | 类型 | 说明 |
+> |------|------|------|
+> | 0 | 提到你 | 标题含「中提到了你」，有 `/t/` 主题链接 |
+> | 1 | 回复了你的主题 | 有 `/t/` 主题链接 |
+> | 3 | 收藏了你的主题 | **没有 `div.content` 节点**，解析时必须给正文置空串，否则渲染层 `setHtml(null)` 崩溃 |
+> | 90 | 早点系统提醒 | 标题链接是 `/manager/points`，**不是主题**，不要当成 topic |
+>
+> 新版用户名拆成 `a.gzk-legacy-id`（/u/用户名）和 `a.gzk-display-name`（/u/数字ID）两个链接。
 
-1. 别人 AT 你；
+消息提醒分四种类型:
 
-2. 别人回复了你的主题；
+1. 别人 AT 你（kind=0）；
+
+2. 别人回复了你的主题（kind=1）；
+
+3. 别人收藏了你的主题（kind=3，无正文）；
+
+4. 早点系统提醒（kind=90，无主题）。
 
 ```xml
 <div class="notifications container-box">
@@ -506,6 +521,37 @@ Web 上会自动跳转到个人信息页，已经关注的情况：
         <div class="content"><p><a target="_blank" href="/u/mzlogin" class="user-mention">@mzlogin</a> 那三个是下午和傍晚总共花了一个半小时画的</p>
         </div>
     </div>
+</div>
+```
+
+2026-12-08 实测的新版结构（收藏类无 `div.content`，系统提醒标题链接非主题）：
+
+```html
+<!-- kind=3 收藏了你的主题：注意没有 div.content -->
+<div class="notification-item" data-notice-kind="3">
+  <a href="/u/zuo_2022"><img src=".../m_default.png" class="avatar"></a>
+  <div class="main">
+    <div class="gzk-notice-heading">
+      <span class="title">
+        <a href="/u/zuo_2022" class="gzk-legacy-id">zuo_2022</a>
+        <a class="gzk-display-name" href="/u/72456" data-display-name="小过客">小过客</a>收藏了你的主题
+        <a href="/t/134250">过早客 Android App 上新</a>
+      </span>
+    </div>
+    <div class="gzk-notice-meta"><time class="gzk-notice-time">2026-11-05 08:32</time>...</div>
+  </div>
+</div>
+
+<!-- kind=90 早点系统提醒：标题链接是 /manager/points，不是 /t/ -->
+<div class="notification-item" data-notice-kind="90">
+  <a href="/u/mzlogin"><img src=".../avatar.png" class="avatar"></a>
+  <div class="main">
+    <div class="gzk-notice-heading">
+      <span class="title"><a href="/manager/points">早点系统提醒 · 查看积分管理</a></span>
+    </div>
+    <div class="content"><p>早点系统告警：积分账本对账发现差异...</p></div>
+    <div class="gzk-notice-meta">...</div>
+  </div>
 </div>
 ```
 

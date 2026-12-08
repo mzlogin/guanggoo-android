@@ -27,6 +27,17 @@
 
 **最大的坑（真正根因）**：响应 `Content-Type: application/json`，而 Jsoup 1.11.3 的 `Connection.execute()` 默认只接受 `text/*`、`application/xml`、`application/xhtml+xml`，遇到 JSON 直接抛 `UnsupportedMimeTypeException`。旧 `FavouriteTask` 未设置 `ignoreContentType(true)`，所以无论 xsrf 怎么传都会走进 catch → 提示"失败"。排查此类"写操作失败"时，**先确认客户端是否允许 JSON 响应类型**，再怀疑 xsrf 或请求方法。
 
+### 消息提醒（2026-12-08 登录态实测）
+
+- `GET /notifications`，未登录会 302 到 `/login?next=%2Fnotifications`。
+- 每个条目是 `<div class="notification-item" data-notice-kind="N">`，**`data-notice-kind` 是判定类型的权威字段**：`0`=提到你、`1`=回复了你的主题、`3`=收藏了你的主题、`90`=早点系统提醒（积分管理）。旧页面无此属性，需回退到标题文本判断。
+- 标题结构是 `<span class="title">...</span>`，主题类通知的标题里有 `a[href^=/t/]`；**`kind=90` 系统提醒的标题链接是 `/manager/points`，绝不能当成主题**。用户名现在拆成 `a.gzk-legacy-id` + `a.gzk-display-name` 两个链接。
+- **`kind=3` 收藏类通知没有 `div.content` 节点**（其他类型有）。旧 App 把 null 正文传给 `HtmlTextView.setHtml()` → NPE 崩溃。解析层必须对缺失正文置空串。
+- 头像是 `<a href="/u/xxx"><img class="avatar"></a>`，系统提醒里这个 a 指向用户自己。
+- 发送时间在 `<div class="gzk-notice-meta"><time class="muted gzk-notice-time">2026-12-08 00:00</time></div>`；解析时优先取 `time.gzk-notice-time`，回退到普通 `time` 标签，缺失为 null。App 布局用右对齐的 time TextView 展示。
+- 修复要点：用 `data-notice-kind` 判类型（保留标题文本 fallback）；正文缺失置空串；标题链接用正则 `.*/t/\\d+.*` 识别（**不能用 `a[href^=/t/]`**，因为 fixLink 已把 href 改成绝对 URL）；adapter 对 user/topic/content 全做 null 防御。
+- **产品决定**：主题类（0/1/3）标题显示帖子标题、点击跳帖子；系统提醒（90）不设置跳转链接（对应后台管理功能，不在 App 内打开）。收藏类（3）无正文，adapter 隐藏 content 控件避免空白。
+
 ### 历史 API 文档
 
 `docs/guanggoo-api.md` 的收藏章节已在 2026-12-08 更新为当前真实契约；其余章节仍为 2017–2019 年抓包样例，仅作历史参考，不能当作当前契约。

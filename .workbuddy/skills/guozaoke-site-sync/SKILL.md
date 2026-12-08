@@ -26,6 +26,8 @@ guanggoo-android 是过早客（guozaoke.com）的第三方 Android 客户端。
 4. **先排除登录态问题。** 网站现在会把未登录的主题详情请求 302 到 `/login?next=...`。解析到登录页时任何选择器都会落空，看起来像 DOM 改版，实际可能是 cookie 过期或 xsrf 失效。
 5. **写操作报"失败"时，先查响应类型再查 xsrf。** Jsoup 的 `execute()` 默认拒绝 `application/json`，抛 `UnsupportedMimeTypeException`。网站把写操作响应改成 JSON 后，即使请求完全正确也会走进 catch。修复需要 `.ignoreContentType(true)`；xsrf 放 query / form body / header 都可以，只要值与 cookie 一致。
 6. **改一处，测一处。** 每个修复都要补一个基于本地 HTML fixture 的 JUnit 回归测试，单测不访问网络。
+7. **fixture 要模拟 `fixLink()` 后的 URL 形态。** `BaseTask.fixLink()` 会把所有相对链接（`/t/123`）改写成绝对 URL（`https://www.guozaoke.com/t/123`）再交给解析器。所以 `a[href^=/t/]` 这类只匹配相对路径的选择器在单测（相对 URL）里通过、真机（绝对 URL）上却永远失效。要么用正则匹配路径（如 `.*/t/\\d+.*`），要么在 fixture 里也模拟 fixLink。本项目消息提醒的"点标题跳错用户页"就是这么来的。
+8. **"显示整句 + 点击跳用户页"多半是解析走了兜底分支。** 当主题链接没识别出来时，解析器会退化成"显示完整标题 + 取第一个 a（往往是用户主页）"。看到这种症状，先查主题链接识别，而不是改点击逻辑。
 
 ## 工作流
 

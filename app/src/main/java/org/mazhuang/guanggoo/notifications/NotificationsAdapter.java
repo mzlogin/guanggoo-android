@@ -65,18 +65,44 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
         Context context = holder.mTitleTextView.getContext();
-        holder.mItem = mData.get(position);
-        holder.mTitleTextView.setText(mData.get(position).getTopic().getTitle());
-        MyHtmlHttpImageGetter imageGetter = new MyHtmlHttpImageGetter(holder.mContentTextView);
-        imageGetter.enableCompressImage(true, 30);
-        holder.mContentTextView.setHtml(holder.mItem.getContent(), imageGetter);
-        if (getItemViewType(position) == Notification.TYPE_MENTIONED) {
-            holder.mTypeTextView.setText(context.getString(R.string.mentioned_you));
-        } else {
-            holder.mTypeTextView.setText(context.getString(R.string.reply_you));
+        Notification item = mData.get(position);
+        holder.mItem = item;
+
+        holder.mTitleTextView.setText(item.getTitle() != null ? item.getTitle() : "");
+
+        // 「收藏了你的主题」等类型没有正文，隐藏 content 控件，避免留下一段空白。
+        boolean hasContent = item.getContent() != null && !item.getContent().isEmpty();
+        holder.mContentTextView.setVisibility(hasContent ? View.VISIBLE : View.GONE);
+        if (hasContent) {
+            MyHtmlHttpImageGetter imageGetter = new MyHtmlHttpImageGetter(holder.mContentTextView);
+            imageGetter.enableCompressImage(true, 30);
+            holder.mContentTextView.setHtml(item.getContent(), imageGetter);
         }
-        holder.mAuthorTextView.setText(holder.mItem.getUser().getUsername());
-        GlideUtil.loadImage(holder.mAvatarImageView, holder.mItem.getUser().getAvatar());
+
+        switch (item.getType()) {
+            case Notification.TYPE_MENTIONED:
+                holder.mTypeTextView.setText(context.getString(R.string.mentioned_you));
+                break;
+            case Notification.TYPE_FAVORITED:
+                holder.mTypeTextView.setText(context.getString(R.string.favorited_your_topic));
+                break;
+            case Notification.TYPE_SYSTEM:
+                holder.mTypeTextView.setText(context.getString(R.string.system_notification));
+                break;
+            case Notification.TYPE_REPLY:
+            default:
+                holder.mTypeTextView.setText(context.getString(R.string.reply_you));
+                break;
+        }
+
+        if (item.getUser() != null) {
+            holder.mAuthorTextView.setText(item.getUser().getUsername());
+            GlideUtil.loadImage(holder.mAvatarImageView, item.getUser().getAvatar());
+        } else {
+            holder.mAuthorTextView.setText("");
+        }
+
+        holder.mTimeTextView.setText(item.getTime() != null ? item.getTime() : "");
     }
 
     @Override
@@ -89,6 +115,7 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
         @BindView(R.id.author) TextView mAuthorTextView;
         @BindView(R.id.content) HtmlTextView mContentTextView;
         @BindView(R.id.type) TextView mTypeTextView;
+        @BindView(R.id.time) TextView mTimeTextView;
         @BindView(R.id.title) TextView mTitleTextView;
 
         public Notification mItem;
@@ -107,11 +134,23 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
             switch (v.getId()) {
                 case R.id.author:
                 case R.id.avatar:
-                    mListener.openPage(mItem.getUser().getUrl(), null);
+                    if (mItem.getUser() != null) {
+                        mListener.openPage(mItem.getUser().getUrl(), null);
+                    }
                     break;
 
                 case R.id.title:
-                    mListener.openPage(mItem.getTopic().getUrl(), null);
+                    // 主题类消息跳转到对应帖子；系统提醒不跳转（后台管理功能，不宜在 App 内打开）。
+                    if (mItem.getType() == Notification.TYPE_SYSTEM) {
+                        break;
+                    }
+                    String url = mItem.getTitleUrl();
+                    if (url == null && mItem.getTopic() != null) {
+                        url = mItem.getTopic().getUrl();
+                    }
+                    if (url != null) {
+                        mListener.openPage(url, mItem.getTitle());
+                    }
                     break;
 
                 default:
