@@ -7,6 +7,7 @@
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingBottom="@dimen/normal_margin"
         android:background="@color/white">
 
         <ImageView
@@ -39,9 +40,32 @@
             android:layout_below="@id/username"
             android:layout_marginLeft="@dimen/normal_margin"
             android:layout_marginTop="2dp"
-            android:layout_marginBottom="@dimen/normal_margin"
             android:textSize="@dimen/font_smallest"
             android:textColor="@color/assist"/>
+
+        <TextView
+            android:id="@+id/since"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/number"
+            android:layout_marginLeft="@dimen/normal_margin"
+            android:layout_marginTop="2dp"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"/>
+
+        <TextView
+            android:id="@+id/signature"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/since"
+            android:layout_marginLeft="@dimen/normal_margin"
+            android:layout_marginRight="@dimen/normal_margin"
+            android:layout_marginTop="@dimen/inner_margin"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:textSize="@dimen/font_small"
+            android:textColor="@color/minor"
+            android:visibility="gone"/>
 
     </RelativeLayout>
 
@@ -57,7 +81,16 @@
             android:text="@string/user_favors"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_favorite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_favorite"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>
@@ -74,7 +107,16 @@
             android:text="@string/user_topics"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_topic"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_topic"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>
@@ -91,7 +133,16 @@
             android:text="@string/user_replies"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_reply"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_reply"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>

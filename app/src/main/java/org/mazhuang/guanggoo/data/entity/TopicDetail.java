@@ -11,6 +11,9 @@ import java.util.Map;
 public class TopicDetail {
 
     private Favorite favorite;
+
+    /** 投票帖的 pollId，非投票帖为 null。来自 section.gzk-poll[data-poll-id] */
+    private String pollId;
     private Topic topic;
     private String content;
     private int commentsCount;
@@ -45,6 +48,14 @@ public class TopicDetail {
 
     public void setFavorite(Favorite favorite) {
         this.favorite = favorite;
+    }
+
+    public String getPollId() {
+        return pollId;
+    }
+
+    public void setPollId(String pollId) {
+        this.pollId = pollId;
     }
 
     public void setCommentsCount(int commentsCount) {

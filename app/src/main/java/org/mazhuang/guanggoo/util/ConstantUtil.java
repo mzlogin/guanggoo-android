@@ -33,6 +33,9 @@ public class ConstantUtil {
     public static final String UNBLOCK_USER_BASE_URL = BASE_URL + "/u/%s/unblock";
     public static final String NEW_TOPIC_BASE_URL = BASE_URL + "/t/create/%s";
     public static final String NOTIFICATIONS_URL = BASE_URL + "/notifications";
+    /** 投票：GET 读取状态 / POST 提交，占位符为 pollId */
+    public static final String POLL_URL = BASE_URL + "/api/polls/%s";
+    public static final String VOTE_POLL_URL = BASE_URL + "/api/polls/%s/vote";
 
     public static final String VERIFY_TELEPHONE_URL = BASE_URL + "/setting/phoneNum";
 

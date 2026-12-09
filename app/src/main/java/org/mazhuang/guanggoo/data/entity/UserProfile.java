@@ -1,7 +1,5 @@
 package org.mazhuang.guanggoo.data.entity;
 
-import android.text.TextUtils;
-
 import lombok.Data;
 
 /**
@@ -37,6 +35,11 @@ public class UserProfile {
     private String since;
 
     /**
+     * 个人签名（新版用户页的 p.gzk-card-signature；可为空）
+     */
+    private String signature;
+
+    /**
      * 是否已经关注
      */
     private boolean followed;
@@ -46,11 +49,21 @@ public class UserProfile {
      */
     private boolean blocked;
 
+    /**
+     * 用户页右侧统计卡片里的数字是否为链接。
+     * 不可点击说明用户关闭了对应列表的访问权限，App 不应让用户点进去再报错。
+     * 默认 true：旧页面没有统计卡片时保持原有入口可用，避免误伤。
+     */
+    private boolean topicsAccessible = true;
+    private boolean repliesAccessible = true;
+    private boolean favoritesAccessible = true;
+
     public boolean isValid() {
-        return !TextUtils.isEmpty(avatar) &&
-                !TextUtils.isEmpty(url) &&
-                !TextUtils.isEmpty(username) &&
-                !TextUtils.isEmpty(since) &&
-                !TextUtils.isEmpty(number);
+        return isNotEmpty(avatar) && isNotEmpty(url) && isNotEmpty(username)
+                && isNotEmpty(since) && isNotEmpty(number);
+    }
+
+    private static boolean isNotEmpty(String s) {
+        return s != null && s.length() > 0;
     }
 }

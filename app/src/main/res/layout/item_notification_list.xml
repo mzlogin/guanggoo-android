@@ -25,10 +25,23 @@
         android:textSize="@dimen/font_small"/>
 
     <TextView
+        android:id="@+id/time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentRight="true"
+        android:layout_alignBaseline="@id/avatar"
+        android:layout_marginLeft="@dimen/inner_margin"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:textColor="@color/minor"
+        android:textSize="@dimen/font_small"/>
+
+    <TextView
         android:id="@+id/type"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_toRightOf="@id/author"
+        android:layout_toLeftOf="@id/time"
         android:layout_marginLeft="@dimen/inner_margin"
         android:layout_alignBaseline="@id/avatar"
         android:textColor="@color/advance"

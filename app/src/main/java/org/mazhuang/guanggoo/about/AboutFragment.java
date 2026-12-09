@@ -28,29 +28,29 @@ public class AboutFragment extends BaseFragment {
     @Override
     public View onCreateView(LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
 
-        Element checkUpdateElement = new Element();
-        checkUpdateElement.setTitle(getString(R.string.check_updates))
-                .setIconDrawable(R.drawable.ic_update)
+        Element checkUpdateElement = menuElement(R.string.check_updates, R.drawable.ic_update)
                 .setOnClickListener(v -> checkUpdate());
 
-        Element qrcodeElement = new Element();
-        qrcodeElement.setTitle(getString(R.string.feedback))
-                .setIconDrawable(R.drawable.ic_feedback)
+        Element qrcodeElement = menuElement(R.string.feedback, R.drawable.ic_feedback)
                 .setOnClickListener(v -> mListener.openPage(ConstantUtil.FEEDBACK_URL, getString(R.string.feedback)));
 
-        Element shareElement = new Element();
-        shareElement.setTitle(getString(R.string.share_to_friend))
-                .setIconDrawable(R.drawable.ic_menu_share)
+        Element shareElement = menuElement(R.string.share_to_friend, R.drawable.ic_menu_share)
                 .setOnClickListener(v -> {
                     if (getActivity() != null) {
                         ShareUtil.shareLink(getActivity(), ConstantUtil.APP_HOME_PAGE);
                     }
                 });
 
-        Element policyElement = new Element();
-        policyElement.setTitle(getString(R.string.privacy_and_policy))
-                .setIconDrawable(R.drawable.ic_policy)
+        Element policyElement = menuElement(R.string.privacy_and_policy, R.drawable.ic_policy)
                 .setOnClickListener(v -> IntentUtil.openUrl(getContext(), ConstantUtil.PRIVACY_URL));
+
+        // 不用 addGitHub()：它生成的 Element 未指定夜间 tint，库会取主题 accent（本项目是白色），
+        // 白底白图标看不清。这里自建同款条目并指定深色夜间 tint。
+        Element sourceCodeElement = menuElement(R.string.source_code,
+                mehdi.sakout.aboutpage.R.drawable.about_icon_github)
+                .setIconTint(mehdi.sakout.aboutpage.R.color.about_github_color)
+                .setOnClickListener(v -> IntentUtil.openUrl(getContext(),
+                        "https://github.com/" + getString(R.string.source_code_address)));
 
         return new AboutPage(getActivity())
                 .isRTL(false)
@@ -60,8 +60,19 @@ public class AboutFragment extends BaseFragment {
                 .addItem(qrcodeElement)
                 .addItem(shareElement)
                 .addItem(policyElement)
-                .addGitHub(getString(R.string.source_code_address), getString(R.string.source_code))
+                .addItem(sourceCodeElement)
                 .create();
+    }
+
+    /**
+     * AboutPage 库在夜间模式会把未指定 nightTint 的图标染成主题 accent（本项目为白色），
+     * 而页面已固定浅色，导致白底白图标。所有菜单项统一指定深色 tint。
+     */
+    private Element menuElement(int titleRes, int iconRes) {
+        return new Element()
+                .setTitle(getString(titleRes))
+                .setIconDrawable(iconRes)
+                .setIconNightTint(R.color.major);
     }
 
     private void checkUpdate() {

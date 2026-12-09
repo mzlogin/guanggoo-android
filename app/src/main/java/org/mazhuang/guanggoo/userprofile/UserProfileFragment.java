@@ -4,6 +4,7 @@ package org.mazhuang.guanggoo.userprofile;
 import android.app.Activity;
 import android.app.AlertDialog;
 import androidx.lifecycle.Observer;
+import androidx.core.content.ContextCompat;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
@@ -41,12 +42,23 @@ public class UserProfileFragment extends BaseFragment<UserProfileContract.Presen
     @BindView(R.id.avatar) ImageView mAvatarImageView;
     @BindView(R.id.username) TextView mUsernameTextView;
     @BindView(R.id.number) TextView mNumberTextView;
+    @BindView(R.id.since) TextView mSinceTextView;
+    @BindView(R.id.signature) TextView mSignatureTextView;
     @BindView(R.id.logout) TextView mLogoutTextView;
     @BindView(R.id.follow) TextView mFollowTextView;
     @BindView(R.id.block) TextView mBlockTextView;
     @BindView(R.id.title_favorite) TextView mFavoriteTextView;
     @BindView(R.id.title_topic) TextView mTopicTextView;
     @BindView(R.id.title_reply) TextView mReplyTextView;
+    @BindView(R.id.user_favors) View mFavoriteEntryView;
+    @BindView(R.id.user_topics) View mTopicEntryView;
+    @BindView(R.id.user_replies) View mReplyEntryView;
+    @BindView(R.id.arrow_favorite) ImageView mFavoriteArrowView;
+    @BindView(R.id.arrow_topic) ImageView mTopicArrowView;
+    @BindView(R.id.arrow_reply) ImageView mReplyArrowView;
+    @BindView(R.id.hint_favorite) TextView mFavoriteHintView;
+    @BindView(R.id.hint_topic) TextView mTopicHintView;
+    @BindView(R.id.hint_reply) TextView mReplyHintView;
     @BindView(R.id.blocked_user) View mBlockedUserView;
 
     private boolean mIsToViewSelfProfile = false;
@@ -129,10 +141,48 @@ public class UserProfileFragment extends BaseFragment<UserProfileContract.Presen
         mUsernameTextView.setText(userProfile.getUsername());
         GlideUtil.loadImage(mAvatarImageView, userProfile.getAvatar());
         mNumberTextView.setText(userProfile.getNumber());
+
+        String since = userProfile.getSince();
+        if (TextUtils.isEmpty(since)) {
+            mSinceTextView.setVisibility(View.GONE);
+        } else {
+            mSinceTextView.setVisibility(View.VISIBLE);
+            // 旧结构 since 文本本身含「入住于」，新结构只是日期，统一加前缀避免语义重复
+            mSinceTextView.setText(since.startsWith("入住于") || since.startsWith("加入于")
+                    ? since
+                    : getString(R.string.joined_at, since));
+        }
+
+        String signature = userProfile.getSignature();
+        if (TextUtils.isEmpty(signature)) {
+            mSignatureTextView.setVisibility(View.GONE);
+        } else {
+            mSignatureTextView.setVisibility(View.VISIBLE);
+            mSignatureTextView.setText(signature);
+        }
+
         mFollowTextView.setText(
                 getString(userProfile.isFollowed() ? R.string.unfollow : R.string.follow));
         mBlockTextView.setText(
                 getString(userProfile.isBlocked() ? R.string.unblock : R.string.block));
+
+        // 网站统计卡片里数字不可点击，说明该列表未公开，提前禁用对应入口
+        setListAccessibility(mFavoriteEntryView, mFavoriteTextView, mFavoriteArrowView,
+                mFavoriteHintView, userProfile.isFavoritesAccessible());
+        setListAccessibility(mTopicEntryView, mTopicTextView, mTopicArrowView,
+                mTopicHintView, userProfile.isTopicsAccessible());
+        setListAccessibility(mReplyEntryView, mReplyTextView, mReplyArrowView,
+                mReplyHintView, userProfile.isRepliesAccessible());
+    }
+
+    private void setListAccessibility(View entry, TextView title, ImageView arrow,
+                                      TextView hint, boolean accessible) {
+        entry.setEnabled(accessible);
+        entry.setClickable(accessible);
+        title.setTextColor(ContextCompat.getColor(getContext(),
+                accessible ? R.color.major : R.color.assist));
+        arrow.setVisibility(accessible ? View.VISIBLE : View.GONE);
+        hint.setVisibility(accessible ? View.GONE : View.VISIBLE);
     }
 
     @Override
@@ -162,18 +212,24 @@ public class UserProfileFragment extends BaseFragment<UserProfileContract.Presen
 
         switch (v.getId()) {
             case R.id.user_favors:
-                mListener.openPage(String.format(ConstantUtil.USER_FAVORS_BASE_URL, mUserProfile.getUsername()),
-                        mFavoriteTextView.getText().toString());
+                if (mUserProfile.isFavoritesAccessible()) {
+                    mListener.openPage(String.format(ConstantUtil.USER_FAVORS_BASE_URL, mUserProfile.getUsername()),
+                            mFavoriteTextView.getText().toString());
+                }
                 break;
 
             case R.id.user_topics:
-                mListener.openPage(String.format(ConstantUtil.USER_TOPICS_BASE_URL, mUserProfile.getUsername()),
-                        mTopicTextView.getText().toString());
+                if (mUserProfile.isTopicsAccessible()) {
+                    mListener.openPage(String.format(ConstantUtil.USER_TOPICS_BASE_URL, mUserProfile.getUsername()),
+                            mTopicTextView.getText().toString());
+                }
                 break;
 
             case R.id.user_replies:
-                mListener.openPage(String.format(ConstantUtil.USER_REPLIES_BASE_URL, mUserProfile.getUsername()),
-                        mReplyTextView.getText().toString());
+                if (mUserProfile.isRepliesAccessible()) {
+                    mListener.openPage(String.format(ConstantUtil.USER_REPLIES_BASE_URL, mUserProfile.getUsername()),
+                            mReplyTextView.getText().toString());
+                }
                 break;
 
             case R.id.logout: {

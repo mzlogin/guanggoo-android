@@ -1,5 +1,6 @@
 package org.mazhuang.guanggoo.data.task;
 
+import org.jsoup.Connection;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
@@ -9,6 +10,7 @@ import org.mazhuang.guanggoo.data.entity.Meta;
 import org.mazhuang.guanggoo.data.entity.Node;
 import org.mazhuang.guanggoo.data.entity.Topic;
 import org.mazhuang.guanggoo.data.entity.User;
+import org.mazhuang.guanggoo.util.AccessDeniedUtil;
 import org.mazhuang.guanggoo.util.ConstantUtil;
 
 import java.util.ArrayList;
@@ -35,29 +37,37 @@ public class GetTopicListTask extends BaseTask<ListResult<Topic>> implements Run
 
         boolean succeed = false;
         boolean hasMore = false;
+        String failureMessage = "获取主题列表失败";
         try {
-            Document doc = get(mUrl);
+            Document doc = getListDocument();
 
-            tryFixAuthStatus(doc);
+            // 用户设置了列表访问权限时网站返回 403，响应体里带明确文案。
+            // HttpStatusException 会带响应体，这里也能拿到；用工具提取后给出准确提示。
+            String accessDeniedHint = AccessDeniedUtil.extractMessage(doc);
+            if (accessDeniedHint != null) {
+                failureMessage = accessDeniedHint;
+            } else {
+                tryFixAuthStatus(doc);
 
-            Elements elements = doc.select("div.topic-item");
+                Elements elements = doc.select("div.topic-item");
 
-            for (Element element : elements) {
-                Topic topic = createTopicFromElement(element);
-                topics.add(topic);
-            }
+                for (Element element : elements) {
+                    Topic topic = createTopicFromElement(element);
+                    topics.add(topic);
+                }
 
-            succeed = true;
+                succeed = true;
 
-            Elements paginationElements = doc.select("ul.pagination");
-            if (!paginationElements.isEmpty()) {
-                Elements disabledElements = paginationElements.select("li.disabled");
-                if (disabledElements.isEmpty()) {
-                    hasMore = true;
-                } else if (disabledElements.last() != null) {
-                    Elements disableLinkElements = disabledElements.last().select("a");
-                    if (!ConstantUtil.NEXT_PAGE.equals(disableLinkElements.text())) {
+                Elements paginationElements = doc.select("ul.pagination");
+                if (!paginationElements.isEmpty()) {
+                    Elements disabledElements = paginationElements.select("li.disabled");
+                    if (disabledElements.isEmpty()) {
                         hasMore = true;
+                    } else if (disabledElements.last() != null) {
+                        Elements disableLinkElements = disabledElements.last().select("a");
+                        if (!ConstantUtil.NEXT_PAGE.equals(disableLinkElements.text())) {
+                            hasMore = true;
+                        }
                     }
                 }
             }
@@ -71,8 +81,26 @@ public class GetTopicListTask extends BaseTask<ListResult<Topic>> implements Run
             topicList.setHasMore(hasMore);
             successOnUI(topicList);
         } else {
-            failedOnUI("获取主题列表失败");
+            failedOnUI(failureMessage);
         }
+    }
+
+    /**
+     * 读取列表页。用 ignoreHttpErrors + execute 拿到 403 响应体里的真实提示，
+     * 之后由调用方决定是报权限提示还是继续解析。网络异常仍会抛出。
+     */
+    private Document getListDocument() throws java.io.IOException {
+        Connection.Response response = getConnection(mUrl)
+                .ignoreHttpErrors(true)
+                .execute();
+        // 403 要读响应体里的权限提示；其余非 200 状态（404/500）按失败处理，
+        // 否则错误页会被当成空列表显示「暂无内容」。
+        if (!AccessDeniedUtil.isListStatusAcceptable(response.statusCode())) {
+            throw new java.io.IOException("HTTP status " + response.statusCode());
+        }
+        Document doc = response.parse();
+        checkNotification(doc);
+        return fixLink(doc);
     }
 
     public static Topic createTopicFromElement(Element element) {

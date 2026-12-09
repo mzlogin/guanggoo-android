@@ -28,6 +28,7 @@ import org.mazhuang.guanggoo.base.BaseUploadImageFragment;
 import org.mazhuang.guanggoo.data.AuthInfoManager;
 import org.mazhuang.guanggoo.data.OnResponseListener;
 import org.mazhuang.guanggoo.data.entity.Node;
+import org.mazhuang.guanggoo.data.entity.Poll;
 import org.mazhuang.guanggoo.data.entity.TopicDetail;
 import org.mazhuang.guanggoo.data.entity.VoteCommentResponse;
 import org.mazhuang.guanggoo.router.FragmentFactory;
@@ -35,6 +36,7 @@ import org.mazhuang.guanggoo.ui.widget.PreImeEditText;
 import org.mazhuang.guanggoo.util.*;
 
 import java.io.InputStream;
+import java.util.List;
 
 /**
  *
@@ -61,6 +63,8 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
     @BindView(R.id.favorite) ImageView mFavoriteImageView;
     @BindView(R.id.follow) Button mFollowButton;
     @BindView(R.id.load_more) TextView mLoadMoreTextView;
+    @BindView(R.id.poll_view) PollView mPollView;
+    @BindView(R.id.poll_top_split) View mPollTopSplitView;
 
     private View mRoot;
 
@@ -117,6 +121,8 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
         // 相比 loadData，这个调用能解决中文乱码的问题
         mContentWebView.loadDataWithBaseURL(null, topicDetail.getContent() + style, "text/html", "UTF-8", null);
 
+        initPoll(topicDetail);
+
         mAdapter.setData(mTopicDetail.getComments());
 
         if (mAdapter.getItemCount() < mTopicDetail.getCommentsCount()) {
@@ -138,6 +144,7 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
     private void initViews() {
         initWebView();
         initRecyclerView();
+        initPollView();
 
         mCommentEditText.addTextChangedListener(new TextWatcher() {
             @Override
@@ -166,6 +173,33 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
             }
         });
         mCommentEditText.setParentView(mCommentsView);
+    }
+
+    private void initPollView() {
+        mPollView.setCallback(new PollView.Callback() {
+            @Override
+            public void onVote(List<Integer> choices, int revision) {
+                if (mTopicDetail == null || mTopicDetail.getPollId() == null) {
+                    return;
+                }
+                mPresenter.votePoll(mTopicDetail.getPollId(), choices, revision);
+            }
+
+            @Override
+            public void onRequireLogin() {
+                toast(getString(R.string.please_login_first));
+            }
+
+            @Override
+            public void onSelectNone() {
+                toast(R.string.poll_min_one);
+            }
+
+            @Override
+            public void onSelectTooMany(int max) {
+                toast(getString(R.string.poll_max_selected, max));
+            }
+        });
     }
 
     @OnClick({R.id.load_more, R.id.submit, R.id.author, R.id.avatar,
@@ -362,6 +396,19 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
         mContentWebView.getSettings().setJavaScriptEnabled(true);
     }
 
+    /** 非投票帖隐藏投票卡片；投票帖异步拉取投票数据后渲染 */
+    private void initPoll(TopicDetail topicDetail) {
+        String pollId = topicDetail == null ? null : topicDetail.getPollId();
+        if (pollId == null || pollId.isEmpty()) {
+            mPollView.setVisibility(View.GONE);
+            mPollTopSplitView.setVisibility(View.GONE);
+            return;
+        }
+        mPollView.setVisibility(View.VISIBLE);
+        mPollTopSplitView.setVisibility(View.VISIBLE);
+        mPresenter.getPoll(pollId);
+    }
+
     @Override
     public void onGetTopicDetailSucceed(TopicDetail topicDetail) {
 
@@ -372,6 +419,40 @@ public class TopicDetailFragment extends BaseUploadImageFragment<TopicDetailCont
         mTopicDetail = topicDetail;
 
         setViewData(mTopicDetail);
+    }
+
+    @Override
+    public void onGetPollSucceed(Poll poll) {
+        if (getContext() == null) {
+            return;
+        }
+        mPollTopSplitView.setVisibility(View.VISIBLE);
+        mPollView.onVoteSucceed(poll);
+    }
+
+    @Override
+    public void onGetPollFailed(String msg) {
+        if (getContext() == null) {
+            return;
+        }
+        // 投票区加载失败不阻塞正文浏览，隐藏卡片即可
+        mPollView.setVisibility(View.GONE);
+        mPollTopSplitView.setVisibility(View.GONE);
+        toast(TextUtils.isEmpty(msg) ? getString(R.string.poll_vote_failed) : msg);
+    }
+
+    @Override
+    public void onVotePollSucceed(Poll poll) {
+        if (getContext() == null) {
+            return;
+        }
+        mPollView.onVoteSucceed(poll);
+        toast(R.string.poll_vote_succeed);
+    }
+
+    @Override
+    public void onVotePollFailed(String msg) {
+        toast(TextUtils.isEmpty(msg) ? getString(R.string.poll_vote_failed) : msg);
     }
 
     @Override
