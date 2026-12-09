@@ -49,6 +49,21 @@ public class UserProfileSyncTest {
                     + "<div class='since'>入住于2016-11-11</div>"
                     + "</div></div></div></div>";
 
+    private static String withStats(String topic, String reply, String favorite) {
+        return NEW_PROFILE
+                + "<div class='sidebar-right'><div class='usercard container-box'><div class='ui-content'>"
+                + "<div class='status status-topic'><strong>" + topic + "</strong> 主题</div>"
+                + "<div class='status status-reply'><strong>" + reply + "</strong> 回复</div>"
+                + "<div class='status status-favorite'><strong>" + favorite + "</strong> 收藏</div>"
+                + "<div class='status status-reputation'><strong>244</strong> 信用</div>"
+                + "</div></div></div>";
+    }
+
+    private static final String LINK =
+            "<a href='https://www.guozaoke.com/u/zpq1990/topics'>3</a>";
+    private static final String HIDDEN =
+            "<span class='text-muted' title='列表未公开'>3</span>";
+
     @Test
     public void parseNewProfileStructure() {
         Document doc = Jsoup.parse(NEW_PROFILE);
@@ -177,6 +192,46 @@ public class UserProfileSyncTest {
         UserProfile profile = GetUserProfileTask.parseProfile(withBlockControls(""), "url");
         assertNotNull(profile);
         assertFalse(profile.isBlocked());
+    }
+
+    @Test
+    public void clickableCountsMeanAccessible() {
+        // 2026-12-09 实测：普通用户三个数字都是链接，fixLink 后为绝对 URL
+        UserProfile profile = GetUserProfileTask.parseProfile(
+                Jsoup.parse(withStats(LINK, LINK, LINK)), "url");
+        assertNotNull(profile);
+        assertTrue(profile.isTopicsAccessible());
+        assertTrue(profile.isRepliesAccessible());
+        assertTrue(profile.isFavoritesAccessible());
+    }
+
+    @Test
+    public void mutedCountsMeanNotAccessible() {
+        // 访问权限关闭时数字是 span.text-muted，不是链接
+        UserProfile profile = GetUserProfileTask.parseProfile(
+                Jsoup.parse(withStats(HIDDEN, HIDDEN, HIDDEN)), "url");
+        assertNotNull(profile);
+        assertFalse(profile.isTopicsAccessible());
+        assertFalse(profile.isRepliesAccessible());
+        assertFalse(profile.isFavoritesAccessible());
+    }
+
+    @Test
+    public void accessibilityIsParsedPerList() {
+        UserProfile profile = GetUserProfileTask.parseProfile(
+                Jsoup.parse(withStats(LINK, HIDDEN, LINK)), "url");
+        assertTrue(profile.isTopicsAccessible());
+        assertFalse(profile.isRepliesAccessible());
+        assertTrue(profile.isFavoritesAccessible());
+    }
+
+    @Test
+    public void missingStatsCardKeepsEntriesAccessible() {
+        // 旧版页面没有 usercard：没有反证时不要禁用入口
+        UserProfile profile = GetUserProfileTask.parseProfile(Jsoup.parse(NEW_PROFILE), "url");
+        assertTrue(profile.isTopicsAccessible());
+        assertTrue(profile.isRepliesAccessible());
+        assertTrue(profile.isFavoritesAccessible());
     }
 
     @Test

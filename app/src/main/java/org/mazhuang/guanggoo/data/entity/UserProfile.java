@@ -49,6 +49,15 @@ public class UserProfile {
      */
     private boolean blocked;
 
+    /**
+     * 用户页右侧统计卡片里的数字是否为链接。
+     * 不可点击说明用户关闭了对应列表的访问权限，App 不应让用户点进去再报错。
+     * 默认 true：旧页面没有统计卡片时保持原有入口可用，避免误伤。
+     */
+    private boolean topicsAccessible = true;
+    private boolean repliesAccessible = true;
+    private boolean favoritesAccessible = true;
+
     public boolean isValid() {
         return isNotEmpty(avatar) && isNotEmpty(url) && isNotEmpty(username)
                 && isNotEmpty(since) && isNotEmpty(number);

@@ -45,6 +45,11 @@
 - 头像 `img.avatar`、用户名 `div.username` 仍可用；用户名新增 `div.gzk-legacy-id` + `a.gzk-display-name` 拆分。
 - **个人签名**：新版在 header 内 `<p class="gzk-card-signature" title="签名文本">签名文本</p>`。部分用户没有该节点（签名可空）；文本为空时回退 `title` 属性。App 在 `UserProfile.signature` 承接，`UserProfileFragment` 中为空则隐藏签名行。旧的 2017 页面无此节点。
 - **展示注意**：`since` 解析出来后必须在 `UserProfileFragment.setViewData()` 里绑定视图，否则「解析成功但 UI 不显示」（本次就是只解析未展示的问题）。新结构 since 是纯日期，展示时加「加入于 」前缀；旧结构文本自带「入住于」则不重复加。
+- **列表可访问性的权威信号（2026-12-09 登录/匿名实测均一致）**：右侧 `div.usercard .status` 的数字是否可点，直接反映对应列表是否有访问权限：
+  - 可访问：`div.status-topic/reply/favorite > strong > a[href="/u/{name}/topics|replies|favorites"]`。
+  - 不可访问：`strong > span.text-muted[title="主题列表未公开"]`（回复/收藏同理），无 `<a>`。
+  - `status-reputation` 的信用数字永远不是链接，不参与判断。
+  - App 在 `GetUserProfileTask.parseListAccessibility()` 提前解析到 `UserProfile.isTopicsAccessible/isRepliesAccessible/isFavoritesAccessible`，Fragment 将对应入口置灰、隐藏箭头、显示「未公开」并禁止点击；统计卡片缺失时默认可访问，避免误伤旧页面。
 - **关注按钮换了 class**：新结构 `<span class="label gzk-profile-follow gzk-profile-action"><a href="/f/user/xxx">+关注</a></span>`，已关注为「取消关注」。旧的 `span.label-success` 现在被「在线」状态占用，不能再用它判关注（会把在线误判）。修复：优先 `span.gzk-profile-follow`。
 - **屏蔽控件（2026-12-08 登录态实测，管理员 mzlogin 视角）**：
   - 未屏蔽：`<strong><a href="/u/{数字id}/block">屏蔽此帐号</a></strong>`。
@@ -53,6 +58,15 @@
   - 判定必须用**正面识别**：含「已屏蔽」或 `a[href$=/unblock]` → 已屏蔽；a 文本「屏蔽此帐号」或 `a[href$=/block]` → 未屏蔽；管理员的禁用/删除块跳过。**不要**用「找不到屏蔽此帐号就默认已屏蔽」的反向推断——管理员看自己时没有屏蔽控件，会被误判为已屏蔽。
   - `BlockUserTask` 用 `profile.getNumber()` 去掉非数字得到 id（如「第11554号成员」→ 11554）拼 `/u/{id}/block|unblock`，GET 后重新拉资料按 `isBlocked()` 校验成败。
 - 排查要点：用户详情报"获取用户资料出错/数据为空"时，先逐字段对照 `isValid()` 依赖的 avatar/url/username/since/number，找出被改名的 class。
+
+### 用户主题/回复列表的访问权限（2026-12-09 登录态实测）
+
+- 有的用户设置了列表访问权限（实例：`/u/78362`）。其个人详情页 `/u/{id}` 里有提示：`<div class="ui-content text-muted">该用户已设置主题列表的访问权限。</div>` 和「…回复列表…」。
+- 访问 `GET /u/{id}/topics`、`GET /u/{id}/replies` 时，无论登录与否都返回 **HTTP 403**（不是 200/302），响应体是一份完整 HTML 错误页，含 `<p class="text-muted">该用户已设置主题列表的访问权限。</p>`（回复页对应「回复列表」）。
+- Jsoup `get()` 默认对 403 抛 `HttpStatusException`，导致 App 只能报笼统的「获取主题列表失败/获取回复列表失败」。
+- 修复：`GetTopicListTask`/`GetReplyListTask` 改用 `ignoreHttpErrors(true).execute()` 读取 403 响应体，`AccessDeniedUtil.extractMessage()` 从中提取「该用户已设置…访问权限。」作为失败文案（先查 `p.text-muted`，再退回正则 `该用户已设置[^。]{0,30}访问权限`）。网络异常仍按原失败路径处理。
+- UI：`TopicListFragment.onGetTopicListFailed` 把空视图文案从固定「暂无内容」改为真实 msg，避免误以为真的没内容；`ReplyListFragment` 用 Toast 显示 msg。
+- 排查要点：列表页报「获取失败」先确认 HTTP 状态码；403/404 这类错误页要读响应体里的文案，不要只靠状态码。
 
 ### 历史 API 文档
 

@@ -72,8 +72,40 @@ public class GetUserProfileTask extends BaseTask<UserProfile> {
         parseSignature(header, profile);
         parseFollowStatus(header, profile);
         parseBlockStatus(doc, profile);
+        parseListAccessibility(doc, profile);
 
         return profile;
+    }
+
+    /**
+     * 用户页右侧 usercard 的主题/回复/收藏数字：
+     * - 可访问：<strong><a href="/u/xxx/topics">12</a></strong>
+     * - 不可访问：<strong><span class="text-muted" title="主题列表未公开">3</span></strong>
+     * 也就是「数字能点就能进，不能点就别让用户进」。在用户详情页提前判断，
+     * 无需等点进去收到 403 再报错。
+     */
+    private static void parseListAccessibility(Document doc, UserProfile profile) {
+        Element userCard = doc.select("div.usercard").first();
+        if (userCard == null) {
+            // 旧版页面 / 页面改版：没有统计卡片时保持入口可用，避免误伤
+            return;
+        }
+        profile.setTopicsAccessible(isStatusAccessible(userCard, "status-topic"));
+        profile.setRepliesAccessible(isStatusAccessible(userCard, "status-reply"));
+        profile.setFavoritesAccessible(isStatusAccessible(userCard, "status-favorite"));
+    }
+
+    private static boolean isStatusAccessible(Element userCard, String statusClass) {
+        Element status = userCard.select("div." + statusClass).first();
+        if (status == null) {
+            return true;
+        }
+        Element strong = status.select("strong").first();
+        if (strong == null) {
+            return true;
+        }
+        Element link = strong.select("a[href]").first();
+        return link != null && !link.attr("href").trim().isEmpty();
     }
 
     /**

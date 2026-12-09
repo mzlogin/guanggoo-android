@@ -81,7 +81,16 @@
             android:text="@string/user_favors"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_favorite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_favorite"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>
@@ -98,7 +107,16 @@
             android:text="@string/user_topics"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_topic"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_topic"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>
@@ -115,7 +133,16 @@
             android:text="@string/user_replies"
             android:textSize="@dimen/font_normal"
             android:textColor="@color/major"/>
+        <TextView
+            android:id="@+id/hint_reply"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/list_not_public"
+            android:textSize="@dimen/font_smallest"
+            android:textColor="@color/assist"
+            android:visibility="gone"/>
         <ImageView
+            android:id="@+id/arrow_reply"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:src="@drawable/right"/>

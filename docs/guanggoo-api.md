@@ -178,9 +178,31 @@ URL: <https://www.guozaoke.com/u/mzlogin>
 
 展示在用户个人信息页的基本信息这些就够了，发表过的主题列表和回复列表只显示数量，另外用页面单独列出，参考 <https://github.com/shitoudev/v2ex>。
 
+2026-12-09 复核：统计数字是否为链接，直接代表该列表是否开放访问权限。可访问时如上为 `<a href="/u/{name}/topics">`；用户关闭权限后（实例 `/u/78362`）变成：
+
+```html
+<div class="status status-topic">
+    <strong><span class="text-muted" title="主题列表未公开">3</span></strong> 主题
+</div>
+<div class="status status-reply">
+    <strong><span class="text-muted" title="回复列表未公开">147</span></strong> 回复
+</div>
+<div class="status status-favorite">
+    <strong><span class="text-muted" title="收藏列表未公开">0</span></strong> 收藏
+</div>
+```
+
+此时访问对应列表 URL 会返回 HTTP 403。App 仅凭用户详情页即可提前判断并禁用入口，不必先发一次注定失败的请求。
+
 ### 发表过的主题列表
 
 URL: <https://www.guozaoke.com/u/mzlogin/topics>
+
+> 2026-12-09 实测补充：部分用户（如 `/u/78362`）设置了列表访问权限，访问其
+> `/u/{id}/topics`、`/u/{id}/replies` 会返回 **HTTP 403**，响应体是一份完整 HTML 错误页，
+> 含 `<p class="text-muted">该用户已设置主题列表的访问权限。</p>`（回复页为「回复列表」）。
+> 个人详情页 `/u/{id}` 里也有对应提示。App 应读取 403 响应体把这句提示展示给用户，
+> 而不是笼统报「获取列表失败」。
 
 ### 回复列表
 

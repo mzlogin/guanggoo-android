@@ -204,7 +204,9 @@ public class TopicListFragment extends BaseFragment<TopicListContract.Presenter>
             return;
         }
 
-        mNoContentTextView.setText(R.string.no_content);
+        // 失败时把真实原因（如「该用户已设置主题列表的访问权限。」）显示在空视图上，
+        // 而不是笼统的「暂无内容」，让用户知道是被限制访问而非真的没有内容。
+        mNoContentTextView.setText(msg);
 
         Toast.makeText(getActivity(), msg, Toast.LENGTH_SHORT).show();
 

@@ -1,5 +1,6 @@
 package org.mazhuang.guanggoo.data.task;
 
+import org.jsoup.Connection;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
@@ -7,6 +8,7 @@ import org.mazhuang.guanggoo.data.OnResponseListener;
 import org.mazhuang.guanggoo.data.entity.ListResult;
 import org.mazhuang.guanggoo.data.entity.Reply;
 import org.mazhuang.guanggoo.data.entity.Topic;
+import org.mazhuang.guanggoo.util.AccessDeniedUtil;
 import org.mazhuang.guanggoo.util.ConstantUtil;
 
 import java.util.ArrayList;
@@ -33,47 +35,54 @@ public class GetReplyListTask extends BaseTask<ListResult<Reply>> {
 
         boolean succeed = false;
         boolean hasMore = false;
+        String failureMessage = "获取回复列表失败";
 
         try {
-            Document doc = get(mUrl);
+            Document doc = getListDocument();
 
-            Elements elements = doc.select("div.reply-item");
+            // 用户设置了列表访问权限时网站返回 403，响应体里带明确文案。
+            String accessDeniedHint = AccessDeniedUtil.extractMessage(doc);
+            if (accessDeniedHint != null) {
+                failureMessage = accessDeniedHint;
+            } else {
+                Elements elements = doc.select("div.reply-item");
 
-            for (Element element : elements) {
-                Reply reply = new Reply();
+                for (Element element : elements) {
+                    Reply reply = new Reply();
 
-                Elements topicElements = element.select("span.title a");
-                if (topicElements.isEmpty()) {
-                    continue;
+                    Elements topicElements = element.select("span.title a");
+                    if (topicElements.isEmpty()) {
+                        continue;
+                    }
+
+                    Topic topic = new Topic();
+                    topic.setTitle(topicElements.first().text());
+                    topic.setUrl(topicElements.first().absUrl("href"));
+
+                    reply.setTopic(topic);
+
+                    Elements contentElements = element.select("div.content");
+                    if (contentElements.isEmpty()) {
+                        continue;
+                    }
+
+                    reply.setContent(contentElements.outerHtml());
+
+                    replies.add(reply);
                 }
 
-                Topic topic = new Topic();
-                topic.setTitle(topicElements.first().text());
-                topic.setUrl(topicElements.first().absUrl("href"));
+                succeed = true;
 
-                reply.setTopic(topic);
-
-                Elements contentElements = element.select("div.content");
-                if (contentElements.isEmpty()) {
-                    continue;
-                }
-
-                reply.setContent(contentElements.outerHtml());
-
-                replies.add(reply);
-            }
-
-            succeed = true;
-
-            Elements paginationElements = doc.select("ul.pagination");
-            if (!paginationElements.isEmpty()) {
-                Elements disabledElements = paginationElements.select("li.disabled");
-                if (disabledElements.isEmpty()) {
-                    hasMore = true;
-                } else if (disabledElements.last() != null) {
-                    Elements disableLinkElements = disabledElements.last().select("a");
-                    if (!ConstantUtil.NEXT_PAGE.equals(disableLinkElements.text())) {
+                Elements paginationElements = doc.select("ul.pagination");
+                if (!paginationElements.isEmpty()) {
+                    Elements disabledElements = paginationElements.select("li.disabled");
+                    if (disabledElements.isEmpty()) {
                         hasMore = true;
+                    } else if (disabledElements.last() != null) {
+                        Elements disableLinkElements = disabledElements.last().select("a");
+                        if (!ConstantUtil.NEXT_PAGE.equals(disableLinkElements.text())) {
+                            hasMore = true;
+                        }
                     }
                 }
             }
@@ -87,7 +96,20 @@ public class GetReplyListTask extends BaseTask<ListResult<Reply>> {
             replyList.setHasMore(hasMore);
             successOnUI(replyList);
         } else {
-            failedOnUI("获取回复列表失败");
+            failedOnUI(failureMessage);
         }
+    }
+
+    /**
+     * 读取列表页。用 ignoreHttpErrors + execute 拿到 403 响应体里的真实提示，
+     * 之后由调用方决定是报权限提示还是继续解析。网络异常仍会抛出。
+     */
+    private Document getListDocument() throws java.io.IOException {
+        Connection.Response response = getConnection(mUrl)
+                .ignoreHttpErrors(true)
+                .execute();
+        Document doc = response.parse();
+        checkNotification(doc);
+        return fixLink(doc);
     }
 }
