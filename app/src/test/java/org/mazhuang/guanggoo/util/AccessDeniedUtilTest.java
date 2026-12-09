@@ -1,7 +1,9 @@
 package org.mazhuang.guanggoo.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.jsoup.Jsoup;
 import org.junit.Test;
@@ -68,5 +70,20 @@ public class AccessDeniedUtilTest {
     @Test
     public void nullDocumentReturnsNull() {
         assertNull(AccessDeniedUtil.extractMessage(null));
+    }
+
+    @Test
+    public void acceptableListStatuses() {
+        // 200 正常页、403 权限提示页都要继续解析（403 用于读响应体文案）
+        assertTrue(AccessDeniedUtil.isListStatusAcceptable(200));
+        assertTrue(AccessDeniedUtil.isListStatusAcceptable(403));
+    }
+
+    @Test
+    public void unacceptableListStatusesTreatedAsFailure() {
+        // 404/500 等不能再当成空列表显示「暂无内容」
+        assertFalse(AccessDeniedUtil.isListStatusAcceptable(404));
+        assertFalse(AccessDeniedUtil.isListStatusAcceptable(500));
+        assertFalse(AccessDeniedUtil.isListStatusAcceptable(302));
     }
 }

@@ -108,6 +108,11 @@ public class GetReplyListTask extends BaseTask<ListResult<Reply>> {
         Connection.Response response = getConnection(mUrl)
                 .ignoreHttpErrors(true)
                 .execute();
+        // 403 要读响应体里的权限提示；其余非 200 状态（404/500）按失败处理，
+        // 否则错误页会被当成空列表显示「暂无内容」。
+        if (!AccessDeniedUtil.isListStatusAcceptable(response.statusCode())) {
+            throw new java.io.IOException("HTTP status " + response.statusCode());
+        }
         Document doc = response.parse();
         checkNotification(doc);
         return fixLink(doc);

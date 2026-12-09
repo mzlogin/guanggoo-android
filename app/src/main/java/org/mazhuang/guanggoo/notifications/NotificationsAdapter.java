@@ -99,7 +99,10 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
             holder.mAuthorTextView.setText(item.getUser().getUsername());
             GlideUtil.loadImage(holder.mAvatarImageView, item.getUser().getAvatar());
         } else {
+            // 系统提醒等无用户条目：清空作者与头像，避免 ViewHolder 复用时
+            // 残留上一条消息的头像（onBind 不重置 ImageView 会沿用旧图）。
             holder.mAuthorTextView.setText("");
+            GlideUtil.clearImage(holder.mAvatarImageView);
         }
 
         holder.mTimeTextView.setText(item.getTime() != null ? item.getTime() : "");

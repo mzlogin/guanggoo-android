@@ -26,6 +26,16 @@ public final class AccessDeniedUtil {
     }
 
     /**
+     * 列表页读取时只有两类状态码可继续：
+     * - 200：正常页面；
+     * - 403：需读取响应体里的访问权限提示文案。
+     * 其余（404/500 等）应作为失败处理，不能当成空列表显示「暂无内容」。
+     */
+    public static boolean isListStatusAcceptable(int statusCode) {
+        return statusCode == 200 || statusCode == 403;
+    }
+
+    /**
      * 提取访问权限提示文案；不是访问受限页时返回 null。
      * 先查 p.text-muted（网站当前结构），再退回全文正则以兼容结构微调。
      */
