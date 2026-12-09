@@ -10,6 +10,15 @@
 - 主题链接形如 `/t/135230`，首页可见大量 `/t/<id>` 入口。
 - 本基线未逐项复核列表项的 DOM 选择器，涉及列表失效时须现场探测。
 
+### 站内搜索（2026-12-09 实测）
+
+- `GET /search?q={keyword}&scope={all|title|topic|reply}`：匿名 HTTP 200 HTML；scope 参数与旧版一致。
+- 结果项仍是 `article.result`，但**标题链接从 `h2 a` 改为 `div.gzk-result-head h3 a`**；只认 `h2 a` 会解析出 0 条结果，App 显示"没有找到相关内容"。
+- 命中位置 `span.gzk-sr-pill`（在 `div.gzk-result-head` 内，不在 `div.meta`）；节点/作者/时间分别是 `a.gzk-result-node`、`a.gzk-result-author`、`time`；分隔符是 `span.gzk-sr-dot`。因此 `div.meta.ownText().split("·")` 拿不到时间与命中位置，只能作为旧结构兜底。
+- 回复命中链接 `/search/reply/{id}` 仍 302 到 `/t/{tid}?p=1#r{id}`，`ResolveUrlTask` 跟随重定向后取最终地址即可。
+- 分页 `nav.search-pages a` 文案为「下一页 ›」（旧版「下一页」），必须用 `startsWith("下一页")`；`fixLink()` 已把 href 变成绝对 URL，测试 fixture 仍要兼容相对 URL 回退。
+- 修复落点：`GetSearchResultTask.parsePage()/parseArticle()/parseNextPageUrl()` 静态纯 Java 解析 + 本地 HTML fixture 回归测试，兼容新旧两种 DOM。
+
 ### 主题详情
 
 - `GET /t/{id}`：未登录时最终 URL 变为 `/login?next=/t/{id}`（跟随重定向后 HTTP 200）。
@@ -79,6 +88,7 @@
 | 收藏 / 取消收藏 | `TopicDetailFragment`（`R.id.favorite`、`onFavoriteSucceed/Fail`） | `TopicDetailPresenter.favorite() / unfavorite()` | `FavouriteTask`（POST + X-XSRFToken + JSON 解析）；`GetTopicDetailTask.parseFavorite()`（`.J_topicFavorite` 的 `data-type` 判收藏态） | `ConstantUtil.FAVORITE_URL / UN_FAVORITE_URL`；`Favorite.java`、`FavoriteResponse.java` |
 | 主题详情 | `TopicDetailFragment` | `TopicDetailPresenter` | `GetTopicDetailTask` | `TopicDetail.java` |
 | 主题列表 | `TopicListFragment` | `TopicListPresenter` | `GetTopicListTask` | `Topic.java`；`ConstantUtil` |
+| 站内搜索 | `SearchFragment` / `SearchResultFragment` | `SearchPresenter` / `SearchResultPresenter` | `GetSearchResultTask`（`parsePage()` 静态解析）；`ResolveUrlTask`（回复命中跳转） | `SearchResult.java`、`SearchResultPage.java`；`ConstantUtil.SEARCH_RESULT_URL` |
 | 评论 | `TopicDetailFragment` | `TopicDetailPresenter` | `GetCommentsTask`、`CommentTask` | `Comment.java` |
 | 评论点赞 | `CommentsListAdapter` | `TopicDetailPresenter` | `VoteCommentTask` | `VoteCommentResponse.java` |
 | 登录 | `LoginFragment` | `LoginPresenter` | `LoginTask` | `AuthInfoManager`；`PrefsUtil`（`KEY_COOKIE`、`KEY_XSRF`） |

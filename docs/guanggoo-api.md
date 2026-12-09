@@ -65,6 +65,32 @@ URL: <https://www.guozaoke.com/t/25804>
 </div>
 ```
 
+## 站内搜索
+
+2026-12-09 实测：`GET <https://www.guozaoke.com/search?q={关键词}&scope={all|title|topic|reply}>`，匿名可访问，HTTP 200 HTML。结果项结构：
+
+```html
+<article class="result">
+  <div class="gzk-result-head">
+    <h3><a href="/t/3918?p=1">Android开发工程师极速养成计划</a></h3>
+    <span class="gzk-sr-pill">主题正文</span>
+  </div>
+  <p class="excerpt"><mark>Android</mark>开发工程师养成计划</p>
+  <div class="meta">
+    <a class="gzk-result-node" href="/node/IT">IT技术</a>
+    <span class="gzk-sr-dot">·</span>
+    <a class="gzk-result-author" href="/u/P2P">P2P</a>
+    <span class="gzk-sr-dot">·</span>
+    <time>2015-05-05 15:47:09</time>
+  </div>
+</article>
+```
+
+- 标题链接已从旧版 `h2 a` 改为 `div.gzk-result-head h3 a`，只认旧选择器会解析出 0 条结果。
+- 命中位置在 `span.gzk-sr-pill`；节点/作者/时间分别是 `a.gzk-result-node`、`a.gzk-result-author`、`time`。分隔符是 `span.gzk-sr-dot`，`div.meta.ownText()` 不再包含时间和命中位置。
+- 回复命中链接仍是 `/search/reply/{id}`，访问后 302 到 `/t/{tid}?p=1#r{id}`；App 先跟随重定向拿到主题地址再打开。
+- 分页在 `nav.search-pages a`，当前文案是「下一页 ›」（旧版是「下一页」），需用前缀匹配而不是全等。
+
 ## 评论
 
 给主题 <https://www.guozaoke.com/t/25804> 评论 `太感动了……`。
