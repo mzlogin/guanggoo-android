@@ -59,6 +59,7 @@ public class GetTopicDetailTask extends BaseTask<TopicDetail> {
 
         topicDetail.setTopic(topic);
         topicDetail.setFavorite(parseFavorite(doc));
+        topicDetail.setPollId(parsePollId(doc));
 
         elements = topicDetailElements.select("div.ui-content");
 
@@ -105,6 +106,23 @@ public class GetTopicDetailTask extends BaseTask<TopicDetail> {
                 successOnUI(topicDetail);
             }
         }).run();
+    }
+
+    /**
+     * 从主题页识别投票帖并返回 pollId。网站投票区是正文外的一个占位节点：
+     * <code>&lt;section class="gzk-poll" data-poll-id="135032"&gt;正在加载投票…&lt;/section&gt;</code>。
+     * 非投票帖没有该节点，返回 null。
+     */
+    static String parsePollId(Document doc) {
+        if (doc == null) {
+            return null;
+        }
+        Element poll = doc.selectFirst("section[data-poll-id]");
+        if (poll == null) {
+            return null;
+        }
+        String pollId = poll.attr("data-poll-id").trim();
+        return pollId.isEmpty() ? null : pollId;
     }
 
     /**

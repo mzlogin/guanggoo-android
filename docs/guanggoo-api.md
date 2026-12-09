@@ -44,6 +44,68 @@
 
 URL: <https://www.guozaoke.com/t/25804>
 
+## 主题投票（2026-12-09 实测）
+
+投票帖示例：<https://www.guozaoke.com/t/135032>。主题正文 HTML 里只有一个占位节点，真实内容由前端 JS 异步拉取：
+
+```html
+<div class="ui-content"><p>你吃过的热干面，哪一家更好吃呢</p></div>
+<section class="gzk-poll" data-poll-id="135032" aria-label="主题投票">
+  <p role="status">正在加载投票…</p>
+</section>
+```
+
+App 从 `section[data-poll-id]` 取 `data-poll-id`（就是 pollId，通常等于 topicId）。注意投票区在 `div.ui-content` 之外，正文 WebView 只加载 `ui-content` 的 outerHtml，所以必须在 Fragment 里单独渲染投票卡片。
+
+前端 JS：`/static/js/topic-poll-20261115.js?v=2`，接口一律 JSON（`Accept: application/json`）。
+
+### 读取投票
+
+GET <https://www.guozaoke.com/api/polls/135032>，响应 `application/json`：
+
+```json
+{"ok": true, "data": {
+  "question": "哪一家的热干面更好吃？",
+  "options": [
+    {"position": 1, "label": "德华楼", "votes": 22, "percent": 11.0},
+    {"position": 5, "label": "其他", "votes": 91, "percent": 45.5}
+  ],
+  "max_choices": 1, "public": false, "revote": true,
+  "results": "always", "show_results": true,
+  "closes_at": 1797327720, "closed": false, "voters": 200,
+  "mine": [], "revision": 1, "can_vote": false, "can_close": false,
+  "server_now": 1796826790, "logged_in": false
+}}
+```
+
+字段说明：
+- `mine`：当前用户已投的 position 数组，空数组表示未投票（未登录时恒为空）。
+- `max_choices`：1 为单选，>1 为多选。
+- `can_vote`：是否可投票。未登录时为 false，但匿名仍可查看结果。
+- `revote`：是否允许改票 / 撤回。`canChange = can_vote && (!mine.length || revote)`。
+- `show_results` / `results`：结果是否可见、是否延后到结束（`after_close`）。
+- `revision`：乐观锁版本号，提交投票/改票/撤回必须原样带回，否则服务端拒绝。
+- `can_close`：**管理员**提前结束投票的权限，App 端不实现。
+- `closed` / `closes_at`：是否已结束、截止 Unix 秒（前端据此倒计时）。
+- `public`：`true` 公开投票（可见头像/昵称/选择），`false` 匿名投票。
+
+首屏展示规则（对齐前端 JS）：`mode = mine.length || closed ? 'results' : 'vote'`；`showing = mode === 'results' && show_results`。即已投票或已结束时直接显示结果，否则显示投票选项；有 `show_results` 且当前不在结果态时可点「查看结果」。
+
+### 参与 / 修改 / 撤回投票
+
+POST <https://www.guozaoke.com/api/polls/135032/vote>
+
+- Header：`Accept: application/json`、`Content-Type: application/json`、`X-XSRFToken`（取 cookie `_xsrf`，去掉可能的引号）
+- Cookie：需带登录态 cookie（含 `_xsrf`）
+- Body：`{"choices":[1,3],"revision":1}`；撤回投票传 `{"choices":[],"revision":N}`
+- 响应同读取接口：成功 `{"ok":true,"data":{...最新投票状态...}}`，失败 `{"ok":false,"message":"..."}`（匿名伪造 xsrf 实测返回 HTTP 403 + 该 JSON，`message` 为「暂时无法完成，请刷新后重试」）
+
+判成功必须校验 `ok` 字段，不能只看 HTTP 状态码。
+
+### 参与者列表（App 未实现）
+
+GET `/api/polls/{id}/voters?option={position}&after={next}`，返回该选项的投票用户头像/昵称，前端用于「查看参与者」。
+
 ## 获取节点列表
 
 使用 GET 方法访问 <https://www.guozaoke.com/nodes>。

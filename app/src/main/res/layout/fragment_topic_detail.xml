@@ -39,6 +39,21 @@
                 android:textColorLink="@color/defaultFontColor"
                 android:focusableInTouchMode="false" />
 
+            <!-- 投票卡片：仅投票帖显示，由 PollView 动态填充选项与结果 -->
+            <View
+                android:id="@+id/poll_top_split"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="12dp"
+                android:background="@color/big_split"
+                android:visibility="gone" />
+
+            <org.mazhuang.guanggoo.topicdetail.PollView
+                android:id="@+id/poll_view"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="10dp"

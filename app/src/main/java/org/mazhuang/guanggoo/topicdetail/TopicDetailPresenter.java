@@ -5,19 +5,23 @@ import com.vdurmont.emoji.EmojiParser;
 import org.mazhuang.guanggoo.App;
 import org.mazhuang.guanggoo.data.NetworkTaskScheduler;
 import org.mazhuang.guanggoo.data.OnResponseListener;
+import org.mazhuang.guanggoo.data.entity.Poll;
 import org.mazhuang.guanggoo.data.entity.TopicDetail;
 import org.mazhuang.guanggoo.data.entity.VoteCommentResponse;
 import org.mazhuang.guanggoo.data.task.CommentTask;
 import org.mazhuang.guanggoo.data.task.FavouriteTask;
 import org.mazhuang.guanggoo.data.task.FollowUserTask;
+import org.mazhuang.guanggoo.data.task.GetPollTask;
 import org.mazhuang.guanggoo.data.task.GetTopicDetailTask;
 import org.mazhuang.guanggoo.data.task.UploadImageTask;
 import org.mazhuang.guanggoo.data.task.VoteCommentTask;
+import org.mazhuang.guanggoo.data.task.VotePollTask;
 import org.mazhuang.guanggoo.util.ConstantUtil;
 import org.mazhuang.guanggoo.util.PrefsUtil;
 import org.mazhuang.guanggoo.util.UrlUtil;
 
 import java.io.InputStream;
+import java.util.List;
 
 /**
  *
@@ -220,6 +224,39 @@ public class TopicDetailPresenter implements TopicDetailContract.Presenter {
             public void onFailed(String msg) {
                 mView.stopLoading();
                 mView.onUploadImageFailed(msg);
+            }
+        }));
+    }
+
+    @Override
+    public void getPoll(String pollId) {
+        NetworkTaskScheduler.getInstance().execute(new GetPollTask(pollId, new OnResponseListener<Poll>() {
+            @Override
+            public void onSucceed(Poll data) {
+                mView.onGetPollSucceed(data);
+            }
+
+            @Override
+            public void onFailed(String msg) {
+                mView.onGetPollFailed(msg);
+            }
+        }));
+    }
+
+    @Override
+    public void votePoll(String pollId, final List<Integer> choices, int revision) {
+        mView.startLoading();
+        NetworkTaskScheduler.getInstance().execute(new VotePollTask(pollId, choices, revision, new OnResponseListener<Poll>() {
+            @Override
+            public void onSucceed(Poll data) {
+                mView.stopLoading();
+                mView.onVotePollSucceed(data);
+            }
+
+            @Override
+            public void onFailed(String msg) {
+                mView.stopLoading();
+                mView.onVotePollFailed(msg);
             }
         }));
     }

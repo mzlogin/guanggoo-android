@@ -3,10 +3,12 @@ package org.mazhuang.guanggoo.topicdetail;
 import org.mazhuang.guanggoo.base.BasePresenter;
 import org.mazhuang.guanggoo.base.BaseView;
 import org.mazhuang.guanggoo.data.OnResponseListener;
+import org.mazhuang.guanggoo.data.entity.Poll;
 import org.mazhuang.guanggoo.data.entity.TopicDetail;
 import org.mazhuang.guanggoo.data.entity.VoteCommentResponse;
 
 import java.io.InputStream;
+import java.util.List;
 
 /**
  *
@@ -68,6 +70,20 @@ public interface TopicDetailContract {
          * @param inputStream 图片输入流
          */
         void uploadImage(InputStream inputStream);
+
+        /**
+         * 加载主题投票数据
+         * @param pollId 投票 ID
+         */
+        void getPoll(String pollId);
+
+        /**
+         * 提交 / 修改 / 撤回投票（choices 为空即撤回）
+         * @param pollId 投票 ID
+         * @param choices 选中的选项 position
+         * @param revision 乐观锁版本号
+         */
+        void votePoll(String pollId, List<Integer> choices, int revision);
     }
 
     interface View extends BaseView<Presenter> {
@@ -172,5 +188,17 @@ public interface TopicDetailContract {
          * @param msg 失败提示信息
          */
         void onUploadImageFailed(String msg);
+
+        /** 投票数据加载成功 */
+        void onGetPollSucceed(Poll poll);
+
+        /** 投票数据加载失败 */
+        void onGetPollFailed(String msg);
+
+        /** 投票提交成功，返回最新投票状态 */
+        void onVotePollSucceed(Poll poll);
+
+        /** 投票提交失败 */
+        void onVotePollFailed(String msg);
     }
 }

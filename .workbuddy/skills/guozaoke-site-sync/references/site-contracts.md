@@ -25,6 +25,14 @@
 - 该登录页响应中 `topic-detail`、`J_topicFavorite`、`data-type`、`ui-header`、`topic-reply` 全部 0 命中。
 - **登录态下上述选择器全部存在**（`div.topic-detail`、`div.ui-header`、`.J_topicFavorite` 均命中）。因此"选择器消失"往往是登录态失效的连带现象，不要先改选择器。
 
+### 主题投票（2026-12-09 匿名实测）
+
+- **正文只是占位**：投票帖 `GET /t/{id}` 的 HTML 里，投票区在 `div.ui-content` 之外，形如 `<section class="gzk-poll" data-poll-id="135032"><p>正在加载投票…</p></section>`。真实内容由前端 JS（`topic-poll-20261115.js`）异步拉取。App 正文 WebView 只取 `ui-content`，所以必须在 Fragment 单独渲染投票卡片；pollId 从 `section[data-poll-id]` 的 `data-poll-id` 属性取。
+- **读取接口**：`GET /api/polls/{pollId}`，响应 `application/json`，形如 `{"ok":true,"data":{...}}`。关键字段：`question`、`options[{position,label,votes,percent}]`、`max_choices`（1 单选/>1 多选）、`public`、`revote`、`results`、`show_results`、`closes_at`、`closed`、`voters`、`mine`（已投 position 数组）、`revision`、`can_vote`、`can_close`（管理员）、`mine`、`logged_in`、`read_only`。匿名实测 `can_vote=false / logged_in=false / mine=[]`，但仍返回完整选项与结果，`show_results=true`。
+- **写接口**：`POST /api/polls/{id}/vote`，Header `X-XSRFToken`（cookie `_xsrf` 去引号）+ `Content-Type: application/json`，Body `{"choices":[..],"revision":N}`；撤回传空 `choices`。成功 `ok:true` 并回传最新 data；匿名伪造 xsrf 返回 HTTP 403 + `{"ok":false,"message":"暂时无法完成，请刷新后重试"}`。**判成功必须看 `ok`，不能只看状态码**。
+- **状态规则**：`canChange = can_vote && (!mine.length || revote)`；首屏 `mode = mine.length||closed ? results : vote`，`showing = (results) && show_results`。`can_close` 是管理员提前结束投票，App 不实现。
+- **Jsoup 注意**：JSON 响应必须 `ignoreContentType(true)`；JSON body 用 `requestBody()` + `method(POST)`。
+
 ### 收藏接口（2026-12-08 登录态实测）
 
 - `POST /favorite?topic_id={id}` 与 `POST /unfavorite?topic_id={id}`；实测 GET 同样可用。
@@ -87,6 +95,7 @@
 |------|-------|-----------|---------------|-----------------|
 | 收藏 / 取消收藏 | `TopicDetailFragment`（`R.id.favorite`、`onFavoriteSucceed/Fail`） | `TopicDetailPresenter.favorite() / unfavorite()` | `FavouriteTask`（POST + X-XSRFToken + JSON 解析）；`GetTopicDetailTask.parseFavorite()`（`.J_topicFavorite` 的 `data-type` 判收藏态） | `ConstantUtil.FAVORITE_URL / UN_FAVORITE_URL`；`Favorite.java`、`FavoriteResponse.java` |
 | 主题详情 | `TopicDetailFragment` | `TopicDetailPresenter` | `GetTopicDetailTask` | `TopicDetail.java` |
+| 主题投票 | `PollView`（`view_poll.xml`）+ `TopicDetailFragment.initPoll()` | `TopicDetailPresenter.getPoll() / votePoll()` | `GetPollTask`（GET）、`VotePollTask`（POST JSON + X-XSRFToken）；`GetTopicDetailTask.parsePollId()`（`section[data-poll-id]`） | `ConstantUtil.POLL_URL / VOTE_POLL_URL`；`Poll.java`（含状态判断）、`PollResponse.java` |
 | 主题列表 | `TopicListFragment` | `TopicListPresenter` | `GetTopicListTask` | `Topic.java`；`ConstantUtil` |
 | 站内搜索 | `SearchFragment` / `SearchResultFragment` | `SearchPresenter` / `SearchResultPresenter` | `GetSearchResultTask`（`parsePage()` 静态解析）；`ResolveUrlTask`（回复命中跳转） | `SearchResult.java`、`SearchResultPage.java`；`ConstantUtil.SEARCH_RESULT_URL` |
 | 评论 | `TopicDetailFragment` | `TopicDetailPresenter` | `GetCommentsTask`、`CommentTask` | `Comment.java` |

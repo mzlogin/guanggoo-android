@@ -138,6 +138,32 @@
     <string name="please_verify_telephone_first">请先到过早客网站上绑定手机号，再发言。</string>
     <string name="agree">同意</string>
     <string name="not_agree_now">暂不使用</string>
+
+    <!-- 主题投票 -->
+    <string name="poll_title">投票</string>
+    <string name="poll_single_choice">单选</string>
+    <string name="poll_multi_choice">多选，最多 %1$d 项</string>
+    <string name="poll_public_hint">公开投票，头像、昵称和选择可见</string>
+    <string name="poll_anonymous_hint">匿名投票，仅显示汇总结果</string>
+    <string name="poll_voters_format">%1$d 人参与</string>
+    <string name="poll_closed">已结束</string>
+    <string name="poll_deadline_prefix">截止</string>
+    <string name="poll_vote">投票</string>
+    <string name="poll_save_change">保存改票</string>
+    <string name="poll_view_results">查看结果</string>
+    <string name="poll_modify_vote">修改投票</string>
+    <string name="poll_join_vote">参与投票</string>
+    <string name="poll_withdraw">撤回投票</string>
+    <string name="poll_login_to_vote">登录后投票</string>
+    <string name="poll_results_after_close">投票结束后显示结果。</string>
+    <string name="poll_results_after_vote">参与投票后可查看结果。</string>
+    <string name="poll_no_change_hint">提交后不可修改或撤回。</string>
+    <string name="poll_multi_note">比例按参与人数计算，多选投票的比例之和可能超过 100%。</string>
+    <string name="poll_read_only">论坛当前为只读状态。</string>
+    <string name="poll_min_one">请至少选择一个选项。</string>
+    <string name="poll_max_selected">最多选择 %1$d 项。</string>
+    <string name="poll_vote_succeed">投票成功</string>
+    <string name="poll_vote_failed">投票失败</string>
     <string name="privacy_policy_title">使用确认</string>
     <string name="privacy_and_policy">隐私与政策</string>
     <string name="imgchr_account_label">路过图床账号</string>
