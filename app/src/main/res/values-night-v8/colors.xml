@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        android-about-page 自带 values-night-v8，会跟随系统深色模式把「关于我们」变成 #303030。
+        App 全局是浅色主题，这里覆盖第三方库的同名颜色，保持与浅色模式完全一致。
+     -->
+    <color name="about_background_color">#FFFFFF</color>
+    <color name="about_description_text_color">#595959</color>
+    <color name="about_item_text_color">#7c7c7c</color>
+    <color name="about_separator_color">#e1e1e1</color>
+    <color name="about_text_color">#595959</color>
+</resources>
