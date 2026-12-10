@@ -178,21 +178,29 @@ e6f92fc 忽略 WorkBuddy 本地 memory 目录
 ## 常用命令速查
 
 ```bash
+STAGING=/tmp/guanggoo-release
 SCRIPTS=.workbuddy/skills/guanggoo-android-release/scripts/release.py
 
 python3 $SCRIPTS info
 python3 $SCRIPTS build
-python3 $SCRIPTS validate-changelog --file /tmp/guanggoo-release/changelog.txt
-python3 $SCRIPTS update-gh-pages --version-name 2.4.200 --version-code 200 \
-  --changelog-file /tmp/guanggoo-release/changelog.txt \
-  --apk /tmp/guanggoo-release/guozaoke-release-latest.apk \
+python3 $SCRIPTS validate-changelog --file "$STAGING/changelog.txt"
+
+# 切到 gh-pages 前先把脚本复制到暂存目录（skill 文件不在 gh-pages 上）
+cp $SCRIPTS "$STAGING/release.py"
+git checkout gh-pages
+python3 "$STAGING/release.py" update-gh-pages --version-name 2.4.200 --version-code 200 \
+  --changelog-file "$STAGING/changelog.txt" \
+  --apk "$STAGING/guozaoke-release-latest.apk" \
   --download-url "https://gh-proxy.org/<release asset url>"
 
 git rev-list HEAD --count
 git describe --tags --abbrev=0 HEAD
 git log --no-merges --oneline v2.4.188..HEAD
-gh release create v2.4.200 /tmp/guanggoo-release/guozaoke-release-latest.apk \
-  --title v2.4.200 --notes-file /tmp/guanggoo-release/release-notes.txt --target master
+gh release create v2.4.200 "$STAGING/guozaoke-release-latest.apk" \
+  --title v2.4.200 --notes-file "$STAGING/release-notes.txt" --target master
 gh api repos/mzlogin/guanggoo-android/releases/tags/v2.4.200 \
   --jq '.assets[] | select(.name=="guozaoke-release-latest.apk") | .browser_download_url'
 ```
+
+暂存目录固定为 `/tmp/guanggoo-release`，不要用 `tempfile.gettempdir()`（macOS 上会解析成
+`$TMPDIR`，导致脚本与文档里的路径不一致）。`build` 输出的 `apk_staged` 是 APK 的权威路径。

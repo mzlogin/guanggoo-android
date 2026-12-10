@@ -21,13 +21,15 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 PREFIXES = ("新增", "修复", "优化")
 RANK = {prefix: index for index, prefix in enumerate(PREFIXES)}
 APK_ASSET_NAME = "guozaoke-release-latest.apk"
 RELEASE_NOTES_MARKER = "## 版本说明"
+# 固定暂存目录：不能用 tempfile.gettempdir()，macOS 上它会解析成 $TMPDIR
+# (/var/folders/.../T)，与 SKILL.md 里写的 /tmp/guanggoo-release 不一致。
+DEFAULT_STAGING_DIR = "/tmp/guanggoo-release"
 
 
 # --------------------------------------------------------------------------- #
@@ -40,8 +42,21 @@ def resolve_repo(override: str | None) -> Path:
     env = os.environ.get("GUANGGOO_REPO")
     if env:
         return Path(env).expanduser().resolve()
-    # <repo>/.workbuddy/skills/guanggoo-android-release/scripts/release.py
-    return Path(__file__).resolve().parents[4]
+    # 脚本原位：<repo>/.workbuddy/skills/guanggoo-android-release/scripts/release.py
+    # 注意：脚本被复制到 /tmp/... 后层数不足，parents[4] 会抛 IndexError，需先判断
+    path = Path(__file__).resolve()
+    if len(path.parents) > 4:
+        in_place = path.parents[4]
+        if (in_place / ".git").exists():
+            return in_place
+    # 脚本被复制到暂存目录后在 gh-pages 上运行：从 cwd 反推仓库根目录
+    cwd = Path.cwd().resolve()
+    result = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        return Path(result.stdout.strip())
+    raise RuntimeError("无法确定仓库根目录，请用 --repo 显式指定")
 
 
 def git(repo: Path, *args: str, check: bool = True) -> str:
@@ -313,8 +328,8 @@ def build_parser() -> argparse.ArgumentParser:
     build = sub.add_parser("build", help="编译并暂存 release APK")
     build.add_argument(
         "--staging-dir",
-        default=str(Path(tempfile.gettempdir()) / "guanggoo-release"),
-        help=f"APK 暂存目录（默认 {Path(tempfile.gettempdir()) / 'guanggoo-release'}）",
+        default=DEFAULT_STAGING_DIR,
+        help=f"APK 暂存目录（默认 {DEFAULT_STAGING_DIR}）",
     )
     build.set_defaults(func=cmd_build)
 

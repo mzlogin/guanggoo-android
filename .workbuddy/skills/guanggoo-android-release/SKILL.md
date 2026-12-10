@@ -21,16 +21,22 @@ guanggoo-android 的发版涉及四个互相衔接的环节：编译签名 APK�
 1. **版本号自动推导，不要手写。** `versionCode = git rev-list HEAD --count`，`versionName = MAJOR_VERSION_NAME + "." + versionCode`，标签为 `v{versionName}`。当前示例：`2.4.200` / `v2.4.200`。
 2. **只能在 master 上打标签，且工作区必须干净、与 origin/master 同步。** 若 `info` 显示 `clean: false` 或 `ahead_behind_HEAD_origin_master` 不是 `0\t0`，先让用户处理，不要继续。
 3. **外部动作必须先向用户确认**：推送标签、创建 GitHub Release、推送 gh-pages。本地编译和文件修改可以直接做。
-4. **Release 资产与下载站文件都叫 `guozaoke-release-latest.apk`**，而 gradle 产物叫 `guanggoo_github_v{version}_release.apk`。脚本会负责改名并暂存到仓库外（默认 `/tmp/guanggoo-release`），不要在仓库根目录留下临时 APK。
+4. **Release 资产与下载站文件都叫 `guozaoke-release-latest.apk`**，而 gradle 产物叫 `guanggoo_github_v{version}_release.apk`。脚本会负责改名并暂存到仓库外，暂存目录固定为 `/tmp/guanggoo-release`（下方统一记为 `$STAGING`），不要在仓库根目录留下临时 APK。所有步骤一律使用 `$STAGING`，不要写其他临时路径。
 5. **变更日志每条必须以 新增 / 修复 / 优化 开头，并按这个顺序排列。** 忽略 merge、版本号、README、`.gitignore`、本地配置等纯工程性提交；只写用户可见的功能变化。
 6. **downloadUrl 必须是 `https://gh-proxy.org/` + GitHub Release 资产的 `browser_download_url`**，中间不要加空格或换行。
 7. **签名配置**：`config/signing.properties` 与 `config/mzreleasekey.jks` 存在时 release 包为正式签名；缺失时 `app/build.gradle` 会退化为 debug 签名，此时要提醒用户不要发布。
 8. **JDK**：`app/build.gradle` 为 ButterKnife 添加了 `--add-exports`（JDK 9+ 才支持）。本机默认是 JDK 8，编译前应显式使用 JDK 17：`export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`（Android Studio 自带，已验证为 17.0.11）。若报 `Unrecognized option: --add-exports`，说明仍在用 JDK 8。
 9. **gh-pages 更新脚本只改文件，不提交不推送**；提交前必须人工核对 `git diff`。
+10. **skill 脚本只在 master 分支存在**，切到 gh-pages 后原路径会消失。必须在切分支前把脚本复制到 `$STAGING/release.py`，后续用该副本运行（脚本会自动从 cwd 反推仓库根目录，也可显式传 `--repo`）。
 
 ## 工作流
 
-下面命令默认在仓库根目录执行，`SCRIPTS=.workbuddy/skills/guanggoo-android-release/scripts/release.py`。
+下面命令默认在仓库根目录执行。先统一定义变量，后续所有步骤都用它：
+
+```bash
+STAGING=/tmp/guanggoo-release
+mkdir -p "$STAGING"
+```
 
 ### Step 0：收集信息，向用户确认版本与变更清单
 
@@ -52,11 +58,11 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 python3 .workbuddy/skills/guanggoo-android-release/scripts/release.py build
 ```
 
-该命令会运行 `./gradlew assembleGithubRelease`，并把产物复制为 `/tmp/guanggoo-release/guozaoke-release-latest.apk`，输出 `version_name`、`version_code`、`tag`、`md5`、`apk_staged` 等信息。**保存这些输出，后续步骤要用。**
+该命令会运行 `./gradlew assembleGithubRelease`，并把产物复制为 `$STAGING/guozaoke-release-latest.apk`，输出 `version_name`、`version_code`、`tag`、`md5`、`apk_staged` 等信息。**保存这些输出，后续步骤要用；`apk_staged` 是 APK 的权威路径。**
 
 ### Step 2：整理并校验变更日志
 
-基于 Step 0 的 `commits_since_previous` 判断用户可见变化；必要时用 `git show <hash>` 或 `gh pr view <编号>` 看细节。把结果写成每行一条、不带序号的文件 `/tmp/guanggoo-release/changelog.txt`，例如：
+基于 Step 0 的 `commits_since_previous` 判断用户可见变化；必要时用 `git show <hash>` 或 `gh pr view <编号>` 看细节。把结果写成每行一条、不带序号的文件 `$STAGING/changelog.txt`，例如：
 
 ```
 新增 同步网站投票功能：展示、参与、查看结果
@@ -70,7 +76,7 @@ python3 .workbuddy/skills/guanggoo-android-release/scripts/release.py build
 
 ```bash
 python3 .workbuddy/skills/guanggoo-android-release/scripts/release.py validate-changelog \
-  --file /tmp/guanggoo-release/changelog.txt
+  --file "$STAGING/changelog.txt"
 ```
 
 不通过就修正文件重跑。输出的 `text` 字段是带 `1. 2. 3.` 序号的版本，直接用作 Release 正文和 `update.json` 的 `changeLog`。
@@ -87,13 +93,13 @@ git push origin v{version_name}
 
 ### Step 4：创建 GitHub Release（需用户确认）
 
-先用 Step 2 输出的 `text` 写入 `/tmp/guanggoo-release/release-notes.txt`（带序号的变更日志），然后：
+先用 Step 2 输出的 `text` 写入 `$STAGING/release-notes.txt`（带序号的变更日志），然后：
 
 ```bash
 gh release create v{version_name} \
-  /tmp/guanggoo-release/guozaoke-release-latest.apk \
+  "$STAGING/guozaoke-release-latest.apk" \
   --title "v{version_name}" \
-  --notes-file /tmp/guanggoo-release/release-notes.txt \
+  --notes-file "$STAGING/release-notes.txt" \
   --target master
 ```
 
@@ -110,17 +116,23 @@ DOWNLOAD_URL="https://gh-proxy.org/<上一步输出的 URL>"
 
 ### Step 5：更新 gh-pages（推送前需用户确认）
 
+**切分支前先把脚本复制到暂存目录**——skill 文件只存在于 master，切到 gh-pages 后原路径就消失了：
+
 ```bash
+cp .workbuddy/skills/guanggoo-android-release/scripts/release.py "$STAGING/release.py"
+
 git checkout gh-pages
 git pull --ff-only origin gh-pages
 
-python3 .workbuddy/skills/guanggoo-android-release/scripts/release.py update-gh-pages \
+python3 "$STAGING/release.py" update-gh-pages \
   --version-name {version_name} \
   --version-code {version_code} \
-  --changelog-file /tmp/guanggoo-release/changelog.txt \
-  --apk /tmp/guanggoo-release/guozaoke-release-latest.apk \
+  --changelog-file "$STAGING/changelog.txt" \
+  --apk "$STAGING/guozaoke-release-latest.apk" \
   --download-url "$DOWNLOAD_URL"
 ```
+
+脚本副本会自动从 cwd 反推仓库根目录；若在其他目录下执行，需显式加 `--repo <仓库根目录>`。
 
 脚本会：覆盖 `guozaoke-release-latest.apk`；在 README.md 的 `## 版本说明` 下插入新的 `### v{version_name}` 段落；更新 `update.json` 的 `versionCode`、`versionName`、`downloadUrl`、`changeLog`、`md5`（`forceUpdate` 保持原值，如需改变加 `--force-update true|false`）。
 
